@@ -19,5 +19,14 @@ globalThis.fetch = async (url, options = {}) => {
     }
     return reply(200, { url: "https://checkout.stripe.test/session" });
   }
+  if (u.endsWith("/v1/payment_intents")) {
+    if (body.amount === "1000" && body.description === "online payment 004") {
+      return reply(400, { error: { message: "segredo interno da configuracao" } });
+    }
+    if (body["metadata[page]"] === "cat902") {
+      return reply(400, { error: { message: "segredo interno da configuracao" } });
+    }
+    return reply(200, { id: "pi_test", client_secret: "pi_test_secret" });
+  }
   return reply(404, { error: { message: "rota desconhecida" } });
 };

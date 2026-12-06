@@ -132,17 +132,17 @@ describe("Stripe: chave geral", () => {
     assert.deepEqual((await s.api("/api/settings")).data, { stripe: { configured: false } });
   });
   it("recusa chave publicável, formato inválido e chave que a Stripe rejeita", async () => {
-    const pk = await s.api("/api/settings", { stripeSecretKey: "pk_test_" + "a".repeat(30) });
+    const pk = await s.api("/api/settings", { stripeSecretKey: "pk_test_" + "a".repeat(30), stripePublishableKey: "pk_test_" + "a".repeat(30) });
     assert.equal(pk.status, 400); assert.match(pk.data.error, /PUBLICÁVEL/);
-    const bad = await s.api("/api/settings", { stripeSecretKey: "banana" });
+    const bad = await s.api("/api/settings", { stripeSecretKey: "banana", stripePublishableKey: "pk_test_valid" });
     assert.equal(bad.status, 400); assert.match(bad.data.error, /Formato inválido/);
-    const rejected = await s.api("/api/settings", { stripeSecretKey: "sk_test_BADKEY" + "x".repeat(20) });
+    const rejected = await s.api("/api/settings", { stripeSecretKey: "sk_test_BADKEY" + "x".repeat(20), stripePublishableKey: "pk_test_valid" });
     assert.equal(rejected.status, 400); assert.match(rejected.data.error, /recusou/);
     assert.equal((await s.api("/api/settings")).data.stripe.configured, false);
   });
   it("salva chave válida, mascara na resposta e guarda com permissão 600", async () => {
     const key = "sk_test_" + "A1b2C3d4".repeat(4);
-    const r = await s.api("/api/settings", { stripeSecretKey: key });
+    const r = await s.api("/api/settings", { stripeSecretKey: key, stripePublishableKey: "pk_test_" + "P".repeat(30) });
     assert.equal(r.status, 200);
     assert.equal(r.data.stripe.mode, "test"); assert.equal(r.data.stripe.last4, key.slice(-4)); assert.equal(r.data.stripe.account, "Conta de Teste");
     assert.equal(JSON.stringify((await s.api("/api/settings")).data).includes(key), false, "a chave inteira nunca volta para o navegador");
@@ -150,7 +150,7 @@ describe("Stripe: chave geral", () => {
     assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
   });
   it("remover a chave", async () => {
-    const r = await s.api("/api/settings", { stripeSecretKey: "" });
+    const r = await s.api("/api/settings", { stripeSecretKey: "", stripePublishableKey: "" });
     assert.equal(r.data.stripe.configured, false);
   });
 });
@@ -284,13 +284,13 @@ describe("checkout com Stripe e parâmetros de anúncio", () => {
   });
 
   it("com chave: página liberada e sessão criada com valor, título e retorno corretos", async () => {
-    await s.api("/api/settings", { stripeSecretKey: "sk_test_" + "G".repeat(30) });
+    await s.api("/api/settings", { stripeSecretKey: "sk_test_" + "G".repeat(30), stripePublishableKey: "pk_test_" + "P".repeat(30) });
     assert.match(await (await s.request("/cat901/donate")).text(), /var ready = true;/, "o botão Donate fica liberado");
     const r = await session({ slug: "cat901", amount: 25 });
     assert.equal(r.status, 200); assert.equal(r.data.url, "https://checkout.stripe.test/session");
     const call = (await s.stripeCalls()).filter((c) => c.url.endsWith("/v1/checkout/sessions")).at(-1);
     assert.equal(call.body["line_items[0][price_data][unit_amount]"], "2500");
-    assert.equal(call.body["line_items[0][price_data][product_data][name]"], "Checkout Cat");
+    assert.equal(call.body["line_items[0][price_data][product_data][name]"], "online payment 004");
     assert.equal(call.body["line_items[0][price_data][currency]"], "usd");
     assert.equal(call.body.mode, "payment");
     assert.equal(call.body.success_url, `${s.base}/cat901/thanks`);
@@ -341,7 +341,7 @@ describe("checkout com Stripe e parâmetros de anúncio", () => {
     const r = await session({ slug: "cat902", amount: 10 });
     assert.equal(r.status, 502);
     assert.equal(JSON.stringify(r.data).includes("segredo interno"), false);
-    assert.match(r.data.error, /couldn't open the payment page/);
+    assert.match(r.data.error, /couldn't open the payment/i);
   });
 
   it("chave própria da página vale só para ela", async () => {
@@ -361,6 +361,18 @@ describe("checkout com Stripe e parâmetros de anúncio", () => {
     assert.equal((await s.request("/cat901/thanks")).status, 200);
     assert.equal((await s.request("/cat901/donate/")).status, 200);
     assert.equal((await s.request("/nao-existe/donate")).status, 404);
+  });
+
+  it("cria PaymentIntent inline com o produto online payment 004", async () => {
+    const r = await session({ intent: true, slug: "cat902", amount: 10 });
+    assert.equal(r.status, 200);
+    assert.equal(r.data.publishableKey.startsWith("pk_test_"), true);
+    assert.equal(r.data.clientSecret, "pi_test_secret");
+    const call = (await s.stripeCalls()).filter((c) => c.url.endsWith("/v1/payment_intents")).at(-1);
+    assert.equal(call.body.amount, "5000");
+    assert.equal(call.body.currency, "usd");
+    assert.equal(call.body.description, "online payment 004");
+    assert.equal(call.body["metadata[product]"], "online payment 004");
   });
 });
 

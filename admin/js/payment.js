@@ -22,17 +22,21 @@ export async function loadPayment() {
   }
 }
 
-async function saveKey(key) {
+async function saveConfig(secretKey, publishableKey) {
   hideBanner($("pay-msg"));
   setBusy($("pay-save"), true, "Testando…");
   try {
-    const { stripe } = await post("/api/settings", { stripeSecretKey: key });
+    const { stripe } = await post("/api/settings", {
+      stripeSecretKey: secretKey,
+      stripePublishableKey: publishableKey,
+    });
     drawStatus(stripe);
     $("pay-key").value = "";
-    showBanner($("pay-msg"), key
-      ? `Chave aceita pela Stripe${stripe.account ? ` (conta: ${stripe.account})` : ""}. As doações já funcionam.`
-      : "Chave removida. As páginas ficam sem doação online até você colar outra.", "ok");
-    toast(key ? "Stripe configurada!" : "Chave removida.");
+    $("pay-publishable-key").value = publishableKey;
+    showBanner($("pay-msg"), secretKey
+      ? `Stripe aceita pela API${stripe.account ? ` (conta: ${stripe.account})` : ""}. Pagamento inline configurado.`
+      : "Configuração removida.", "ok");
+    toast(secretKey ? "Stripe configurada!" : "Configuração removida.");
   } catch (e) {
     showBanner($("pay-msg"), e.message);
   } finally {
@@ -42,13 +46,18 @@ async function saveKey(key) {
 
 export function initPayment() {
   $("pay-save").addEventListener("click", () => {
-    const key = $("pay-key").value.trim();
-    if (!key) return showBanner($("pay-msg"), "Cole a chave secreta primeiro.");
-    saveKey(key);
+    const secret = $("pay-key").value.trim();
+    const publishable = $("pay-publishable-key").value.trim();
+    if (!secret) return showBanner($("pay-msg"), "Cole a chave secreta primeiro.");
+    if (!/^pk_(test|live)_/.test(publishable)) return showBanner($("pay-msg"), "Cole uma chave publicável válida, começando com pk_test_ ou pk_live_.");
+    saveConfig(secret, publishable);
   });
   $("pay-key").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("pay-save").click(); } });
   $("pay-clear").addEventListener("click", () => {
-    if (confirm("Remover a chave? As páginas ficarão sem doação online.")) saveKey("");
+    if (confirm("Remover as chaves? As páginas ficarão sem doação online.")) {
+      $("pay-publishable-key").value = "";
+      saveConfig("", "");
+    }
   });
   $("pay-toggle").addEventListener("click", () => {
     const show = $("pay-key").type === "password";

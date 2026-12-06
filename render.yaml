@@ -3,7 +3,7 @@ services:
     name: cats-rescue-pagina
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install && python3 -m venv .venv && .venv/bin/pip install --upgrade pip && .venv/bin/pip install yt-dlp curl_cffi imageio-ffmpeg
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:

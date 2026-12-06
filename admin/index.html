@@ -254,7 +254,7 @@
             <h2>Pagamento com Stripe</h2>
             <span id="pay-badge" class="pill">Verificando…</span>
           </div>
-          <p class="lead">Configure uma vez. O botão <b>Donate</b> de todas as páginas abre o checkout e o pagamento acontece na página segura da Stripe: o cartão nunca passa pelo seu servidor.</p>
+          <p class="lead">Configure uma vez. O botão <b>Donate</b> abre o formulário Stripe diretamente nesta página: cartão, Google Pay e Apple Pay ficam integrados sem redirecionar para uma página externa da Stripe.</p>
 
           <ol class="howto">
             <li><span class="howto__n">1</span><div>Abra <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">dashboard.stripe.com/apikeys</a>.</div></li>
@@ -268,8 +268,15 @@
               <input type="password" id="pay-key" autocomplete="off" placeholder="sk_live_… ou sk_test_…" spellcheck="false">
               <button type="button" class="btn btn--glass btn--sm" id="pay-toggle" aria-pressed="false">Mostrar</button>
             </div>
-            <small>A chave fica só no servidor (<code>data/settings.json</code>) e nunca aparece nas páginas públicas. A chave publicável (<code>pk_</code>) não é necessária.</small>
+            <small>A chave secreta fica apenas no servidor e nunca aparece nas páginas públicas.</small>
           </label>
+
+          <label class="field">
+            <span>Publishable key</span>
+            <input type="text" id="pay-publishable-key" autocomplete="off" placeholder="pk_live_… ou pk_test_…" spellcheck="false">
+            <small>A chave publicável ativa o Stripe Payment Element, cartão, Google Pay e Apple Pay. Produto registrado: “online payment 004”.</small>
+          </label>
+
           <div id="pay-msg" class="banner" role="status" hidden></div>
           <div class="actions">
             <button type="button" class="btn btn--danger" id="pay-clear" hidden>Remover chave</button>

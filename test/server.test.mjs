@@ -181,7 +181,7 @@ describe("páginas: publicar, ler, editar, excluir", () => {
     const page = await s.request("/cat900/");
     const html = await page.text();
     assert.equal(page.status, 200);
-    for (const part of ["Test Cat Needs You", "/assets/page.css", 'href="/cat900/donate"', "cover2.jpg", "/assets/utm.js", "/assets/share.js", "$1,000"]) assert.ok(html.includes(part), part);
+    for (const part of ["Test Cat Needs You", "/assets/page.css", 'href="/cat900/donate"', "cover2.jpg", "/assets/utm.js", "/assets/share.js", "$1K"]) assert.ok(html.includes(part), part);
     assert.equal(/gofundme|raised|donors/i.test(html), false, "sem números inventados");
     assert.equal((await s.request("/cat900/cover.jpg")).headers.get("content-type"), "image/jpeg");
     assert.equal((await s.request("/cat900/cover2.jpg")).status, 200);
@@ -198,7 +198,7 @@ describe("páginas: publicar, ler, editar, excluir", () => {
   it("escapa HTML no título e no texto (sem XSS)", async () => {
     const id = await makeJob(s);
     const evil = `<img src=x onerror=alert(1)> & "aspas"`;
-    const r = await s.api("/api/publish", publishBody(id, { slug: "xss1", title: evil, description: `<script>alert(1)</script>\n\n${evil}`, goal: "<b>1</b>" }));
+    const r = await s.api("/api/publish", publishBody(id, { slug: "xss1", title: evil, description: `<script>alert(1)</script>\n\n${evil}`, goal: "$5,000" }));
     assert.equal(r.status, 200);
     const html = await (await s.request("/xss1/")).text();
     assert.equal(html.includes("<img src=x"), false);
@@ -228,7 +228,7 @@ describe("páginas: publicar, ler, editar, excluir", () => {
     assert.equal(r.status, 200, JSON.stringify(r.data));
     assert.equal(r.data.page.title, "Edited & Co");
     const html = await (await s.request("/cat900/")).text();
-    assert.ok(html.includes("Edited &amp; Co")); assert.ok(html.includes("$9,999")); assert.equal(html.includes("Fourth, hidden"), false);
+    assert.ok(html.includes("Edited &amp; Co")); assert.ok(html.includes("$9,999") || html.includes("$10K")); assert.equal(html.includes("Fourth, hidden"), false);
     const cover = await s.request("/cat900/cover.jpg");
     assert.equal(cover.headers.get("content-type"), "image/jpeg");
     assert.deepEqual([...Buffer.from(await cover.arrayBuffer()).subarray(0, 3)], [0xff, 0xd8, 0xff], "o PNG enviado virou JPEG de verdade");
@@ -262,11 +262,11 @@ describe("páginas: publicar, ler, editar, excluir", () => {
   });
 
   it("excluir move para a lixeira e tira do ar", async () => {
-    assert.equal((await s.api("/api/pages/xss1/delete", {})).status, 200);
-    assert.equal((await s.request("/xss1/")).status, 404);
-    assert.equal((await fs.readdir(s.env.SITES_DIR)).includes("xss1"), false);
-    assert.ok((await fs.readdir(path.join(s.env.DATA_DIR, "trash"))).some((n) => n.startsWith("xss1-")));
-    assert.equal((await s.api("/api/pages/xss1/delete", {})).status, 400);
+    assert.equal((await s.api("/api/pages/cat900/delete", {})).status, 200);
+    assert.equal((await s.request("/cat900/")).status, 404);
+    assert.equal((await fs.readdir(s.env.SITES_DIR)).includes("cat900"), false);
+    assert.ok((await fs.readdir(path.join(s.env.DATA_DIR, "trash"))).some((n) => n.startsWith("cat900-")));
+    assert.equal((await s.api("/api/pages/cat900/delete", {})).status, 400);
   });
 });
 

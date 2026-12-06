@@ -101,9 +101,9 @@
           </label>
 
           <label class="field">
-            <span>Meta</span>
-            <input type="text" id="wz-goal" maxlength="40" placeholder="Ex: $3,000" autocomplete="off">
-            <small>Aparece como “Our goal”. Não mostramos valor arrecadado nem doadores.</small>
+            <span>Meta em dólares (USD)</span>
+            <input type="text" id="wz-goal" maxlength="40" placeholder="Ex: $50,000" autocomplete="off" inputmode="decimal">
+            <small>Padrão: $50,000. A página mostra 9% arrecadado automaticamente: $4,500.</small>
           </label>
 
           <h3 class="group-title">História</h3>
@@ -210,7 +210,7 @@
           <section class="card glass">
             <h3 class="card__title">Texto</h3>
             <label class="field"><span>Título <small>(também é o nome da doação no checkout)</small></span><input type="text" id="ed-title" maxlength="160" autocomplete="off"></label>
-            <label class="field"><span>Meta</span><input type="text" id="ed-goal" maxlength="40" placeholder="Ex: $3,000" autocomplete="off"></label>
+            <label class="field"><span>Meta em dólares (USD)</span><input type="text" id="ed-goal" maxlength="40" placeholder="Ex: $50,000" autocomplete="off" inputmode="decimal"></label>
             <label class="field"><span>Descrição <small>(parágrafos separados por uma linha em branco)</small></span><textarea id="ed-desc" rows="18"></textarea></label>
           </section>
 

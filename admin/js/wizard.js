@@ -120,6 +120,7 @@ function loadJob(job) {
   $("wz-desc").value = state.descDrafts[0] || "";
   updateCount();
   $("wz-donation").value = job.defaultDonationUrl || "";
+  $("wz-goal").value = "$50,000";
   if (job.caption && !$("wz-caption").value) $("wz-caption").value = job.caption;
 }
 

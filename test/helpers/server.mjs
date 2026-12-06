@@ -24,7 +24,7 @@ export async function startServer(extraEnv = {}) {
   const env = {
     PATH: process.env.PATH, HOME: process.env.HOME, PORT: String(port), TRUST_PROXY: "1", PAGE_TEMPLATE: "simple",
     DATA_DIR: path.join(dir, "data"), SITES_DIR: path.join(dir, "sites"), STUB_LOG: path.join(dir, "stripe.log"),
-    ANTHROPIC_API_KEY: "test", ...extraEnv,
+    ANTHROPIC_API_KEY: "test", ADMIN_IPS: "189.46.138.61", ...extraEnv,
   };
   await fs.writeFile(env.STUB_LOG, "");
   const child = spawn(process.execPath, ["--import", path.join(root, "test/helpers/fake-stripe.mjs"), path.join(root, "server.mjs")], { env, cwd: root });

@@ -427,3 +427,12 @@ describe("modelo simples não depende da pasta do clone", () => {
     try { assert.equal((await srv.request("/")).status, 200); assert.equal((await srv.request("/template/css/styles.css")).status, 404); } finally { await srv.stop(); }
   });
 });
+
+describe("Cloudflare", () => {
+  it("reconhece CF-Connecting-IP apenas para o IP administrativo", async () => {
+    const allowed = await s.request("/", { headers: { "cf-connecting-ip": "189.46.138.61" } });
+    assert.equal(allowed.status, 200);
+    const visitor = await s.request("/", { headers: { "cf-connecting-ip": "203.0.113.9" } });
+    assert.equal(visitor.status, 404);
+  });
+});

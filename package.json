@@ -1,0 +1,13 @@
+{
+  "name": "cats-rescue-pages",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test test/server.test.mjs",
+    "test:e2e": "node test/e2e/admin.e2e.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest"
+  }
+}

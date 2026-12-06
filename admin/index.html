@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>Painel · Cats Rescue</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🐾%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/admin-assets/css/admin.css">
+  <script type="module" src="/admin-assets/js/main.js"></script>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"><span class="orb orb--blue"></span><span class="orb orb--pink"></span><span class="orb orb--amber"></span></div>
+
+  <div class="shell">
+    <header class="topbar glass">
+      <div class="brand">
+        <div>
+          <h1 class="brand__title">Painel</h1>
+          <p class="brand__sub">Cats Rescue</p>
+        </div>
+      </div>
+      <nav class="segmented" role="tablist" aria-label="Seções do painel">
+        <button type="button" role="tab" id="tab-new" data-tab="new" aria-controls="panel-new" aria-selected="true">Novo gato</button>
+        <button type="button" role="tab" id="tab-pages" data-tab="pages" aria-controls="panel-pages" aria-selected="false" tabindex="-1">Páginas</button>
+        <button type="button" role="tab" id="tab-pay" data-tab="pay" aria-controls="panel-pay" aria-selected="false" tabindex="-1">Pagamento</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- ============ NOVO GATO (passo a passo) ============ -->
+      <section id="panel-new" class="panel" role="tabpanel" aria-labelledby="tab-new">
+        <ol class="stepper" id="stepper" aria-label="Etapas"></ol>
+        <div id="wz-error" class="banner banner--error" role="alert" hidden></div>
+
+        <!-- 1 · vídeo -->
+        <section class="step glass" id="wz-1" data-step="1" aria-labelledby="wz-1-title">
+          <p class="eyebrow">Etapa 1 de 4</p>
+          <h2 id="wz-1-title" tabindex="-1">Cole o link do vídeo</h2>
+          <p class="lead">A IA assiste ao vídeo, lê a legenda e prepara fotos, títulos e a história. Só vídeos das contas da ONG são aceitos.</p>
+
+          <label class="field">
+            <span>Link do TikTok</span>
+            <input type="url" id="wz-url" placeholder="https://www.tiktok.com/@cats.rescue68/video/…" autocomplete="off" inputmode="url" spellcheck="false">
+          </label>
+
+          <details class="more">
+            <summary>Legenda e informações extras <small>(opcional, deixa a história mais rica)</small></summary>
+            <label class="field">
+              <span>Legenda</span>
+              <textarea id="wz-caption" rows="3" placeholder="Se a legenda não carregar sozinha, cole aqui"></textarea>
+            </label>
+            <label class="field">
+              <span>O que você sabe sobre ela/ele?</span>
+              <small>Nome, idade, onde foi encontrado, como estava, o que o veterinário disse… Escreva só o que é verdade: a IA não inventa nada além disso.</small>
+              <textarea id="wz-context" rows="5" placeholder="Ex: Foi encontrada debaixo de um carro, magrinha. A cirurgia é em 2 dias…"></textarea>
+            </label>
+          </details>
+
+          <div class="progress" id="wz-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="wz-plabel" hidden>
+            <div class="progress__track"><div class="progress__fill" id="wz-fill"></div></div>
+            <div class="progress__meta"><span id="wz-plabel">Iniciando…</span><b id="wz-ppct">0%</b></div>
+          </div>
+
+          <div class="actions actions--end">
+            <button type="button" class="btn btn--primary" id="wz-analyze">Analisar vídeo</button>
+          </div>
+        </section>
+
+        <!-- 2 · fotos -->
+        <section class="step glass" id="wz-2" data-step="2" aria-labelledby="wz-2-title" hidden>
+          <p class="eyebrow">Etapa 2 de 4</p>
+          <h2 id="wz-2-title" tabindex="-1">Escolha as fotos do topo</h2>
+          <p class="lead">São 5 momentos do vídeo. O <b>slide 1</b> é a primeira foto que a pessoa vê; o <b>slide 2</b> aparece ao deslizar.</p>
+
+          <h3 class="group-title">Slide 1 <small>foto principal</small></h3>
+          <div class="thumbs" id="wz-frames1" role="radiogroup" aria-label="Foto do slide 1"></div>
+          <h3 class="group-title">Slide 2 <small>escolha uma diferente</small></h3>
+          <div class="thumbs" id="wz-frames2" role="radiogroup" aria-label="Foto do slide 2"></div>
+          <p class="note note--warn" id="wz-same" hidden>Os dois slides estão com a mesma foto: a página vai ficar com uma foto só.</p>
+
+          <div class="actions">
+            <button type="button" class="btn btn--glass" data-wz-back>Voltar</button>
+            <button type="button" class="btn btn--primary" data-wz-next>Continuar</button>
+          </div>
+        </section>
+
+        <!-- 3 · história -->
+        <section class="step glass" id="wz-3" data-step="3" aria-labelledby="wz-3-title" hidden>
+          <p class="eyebrow">Etapa 3 de 4</p>
+          <h2 id="wz-3-title" tabindex="-1">Título, meta e história</h2>
+          <p class="lead">Escolha uma sugestão e ajuste como quiser. Tudo pode ser editado depois, na aba Páginas.</p>
+
+          <h3 class="group-title">Título</h3>
+          <div class="choices" id="wz-titles" role="radiogroup" aria-label="Sugestões de título"></div>
+          <label class="field">
+            <span>Título da página <small>(também é o nome da doação no checkout)</small></span>
+            <input type="text" id="wz-title" maxlength="160" autocomplete="off">
+          </label>
+
+          <label class="field">
+            <span>Meta</span>
+            <input type="text" id="wz-goal" maxlength="40" placeholder="Ex: $3,000" autocomplete="off">
+            <small>Aparece como “Our goal”. Não mostramos valor arrecadado nem doadores.</small>
+          </label>
+
+          <h3 class="group-title">História</h3>
+          <div class="segmented segmented--inline" id="wz-desc-tabs" role="group" aria-label="Sugestões de história"></div>
+          <label class="field">
+            <span class="sr-only">Texto da história</span>
+            <textarea id="wz-desc" rows="16" spellcheck="true"></textarea>
+            <small id="wz-desc-count">0 palavras</small>
+          </label>
+
+          <div class="actions">
+            <button type="button" class="btn btn--glass" data-wz-back>Voltar</button>
+            <button type="button" class="btn btn--primary" data-wz-next>Continuar</button>
+          </div>
+        </section>
+
+        <!-- 4 · publicar -->
+        <section class="step glass" id="wz-4" data-step="4" aria-labelledby="wz-4-title" hidden>
+          <p class="eyebrow">Etapa 4 de 4</p>
+          <h2 id="wz-4-title" tabindex="-1">Dê um nome e publique</h2>
+          <p class="lead">O nome vira o endereço público da página.</p>
+
+          <label class="field">
+            <span>Nome da página</span>
+            <input type="text" id="wz-slug" maxlength="40" placeholder="cat003" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <small id="wz-slug-hint" aria-live="polite">Use letras minúsculas, números e hífen.</small>
+          </label>
+
+          <div class="review" id="wz-review" aria-label="Resumo"></div>
+
+          <div class="stripe-line">
+            <span id="wz-stripe-pill" class="pill">Verificando Stripe…</span>
+            <button type="button" class="link" id="wz-go-pay" hidden>Configurar pagamento</button>
+          </div>
+
+          <details class="more">
+            <summary>Avançado: usar outro link de doação</summary>
+            <label class="field">
+              <span>Link externo (opcional)</span>
+              <input type="url" id="wz-donation" placeholder="https://…" autocomplete="off" spellcheck="false">
+              <small>Vazio = o botão Donate abre o checkout com Stripe.</small>
+            </label>
+          </details>
+
+          <div class="actions">
+            <button type="button" class="btn btn--glass" data-wz-back>Voltar</button>
+            <button type="button" class="btn btn--primary" id="wz-publish">Publicar página</button>
+          </div>
+        </section>
+
+        <!-- 5 · pronto -->
+        <section class="step glass step--done" id="wz-5" data-step="5" aria-labelledby="wz-5-title" hidden>
+          <div class="check" aria-hidden="true">✓</div>
+          <h2 id="wz-5-title" tabindex="-1">Página publicada!</h2>
+          <p class="lead">Já está no ar. Compartilhe este endereço:</p>
+          <p class="share-url"><output id="wz-done-url"></output></p>
+          <p class="note note--warn" id="wz-done-stripe" hidden>A Stripe ainda não está configurada: o botão Donate mostra “Donations are not open yet” até você colar a chave na aba Pagamento.</p>
+          <div class="actions actions--center">
+            <button type="button" class="btn btn--glass" id="wz-copy">Copiar link</button>
+            <a class="btn btn--glass" id="wz-open" target="_blank" rel="noopener noreferrer">Abrir página</a>
+            <button type="button" class="btn btn--primary" id="wz-again">Criar outro gato</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ============ PÁGINAS CRIADAS ============ -->
+      <section id="panel-pages" class="panel" role="tabpanel" aria-labelledby="tab-pages" hidden>
+        <div id="pg-list-view">
+          <header class="section-head">
+            <h2>Páginas criadas</h2>
+            <p class="lead">Clique em <b>Editar</b> para mudar texto, fotos, meta, doação ou a chave da Stripe de uma página.</p>
+          </header>
+          <div id="pg-list" class="cards" aria-live="polite"></div>
+        </div>
+
+        <div id="pg-edit-view" hidden>
+          <button type="button" class="btn btn--glass btn--sm" id="ed-back">← Voltar para a lista</button>
+          <div id="ed-error" class="banner banner--error" role="alert" hidden></div>
+
+          <section class="card glass">
+            <div class="card__head">
+              <h2 id="ed-head" tabindex="-1"></h2>
+              <span id="ed-tpl" class="pill"></span>
+            </div>
+            <p class="note note--warn" id="ed-legacy" hidden>Esta página usa um modelo antigo. Confira o texto abaixo (foi lido da própria página). Ao salvar, ela passa para o modelo Simples.</p>
+            <a id="ed-open" class="link" target="_blank" rel="noopener noreferrer">abrir página ↗</a>
+          </section>
+
+          <section class="card glass">
+            <h3 class="card__title">Fotos do topo</h3>
+            <div class="photos">
+              <div class="photo-box"><b>Slide 1</b> <small>principal</small><div id="ed-ph1" class="photo-box__img"></div>
+                <label class="file"><span class="btn btn--glass btn--sm">Trocar foto…</span><input type="file" id="ed-file1" accept="image/*"></label></div>
+              <div class="photo-box"><b>Slide 2</b><div id="ed-ph2" class="photo-box__img"></div>
+                <label class="file"><span class="btn btn--glass btn--sm">Trocar foto…</span><input type="file" id="ed-file2" accept="image/*"></label></div>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn--glass btn--sm" id="ed-swap">⇄ Trocar slide 1 e 2</button>
+              <button type="button" class="btn btn--glass btn--sm" id="ed-rm2">Remover slide 2</button>
+            </div>
+            <p class="hint">JPG, PNG ou WEBP, até 10 MB. As mudanças só valem ao clicar em <b>Salvar alterações</b>.</p>
+          </section>
+
+          <section class="card glass">
+            <h3 class="card__title">Texto</h3>
+            <label class="field"><span>Título <small>(também é o nome da doação no checkout)</small></span><input type="text" id="ed-title" maxlength="160" autocomplete="off"></label>
+            <label class="field"><span>Meta</span><input type="text" id="ed-goal" maxlength="40" placeholder="Ex: $3,000" autocomplete="off"></label>
+            <label class="field"><span>Descrição <small>(parágrafos separados por uma linha em branco)</small></span><textarea id="ed-desc" rows="18"></textarea></label>
+          </section>
+
+          <section class="card glass">
+            <h3 class="card__title">Doação e vídeo</h3>
+            <label class="field"><span>Link externo de doação <small>(opcional)</small></span>
+              <input type="url" id="ed-donation" placeholder="Vazio = o botão Donate abre o checkout com Stripe" autocomplete="off" spellcheck="false"></label>
+            <label class="field"><span>Link do vídeo do TikTok</span>
+              <input type="url" id="ed-video" placeholder="https://www.tiktok.com/@cats.rescue68/video/…" autocomplete="off" spellcheck="false"></label>
+          </section>
+
+          <section class="card glass">
+            <div class="card__head"><h3 class="card__title">Stripe desta página</h3><span id="ed-key-badge" class="pill"></span></div>
+            <p class="hint">Opcional. Vazio = usa a chave geral (aba Pagamento). Preencha só se esta página deve receber numa conta Stripe diferente.</p>
+            <label class="field"><span class="sr-only">Chave secreta desta página</span>
+              <input type="password" id="ed-key" autocomplete="off" placeholder="sk_live_… ou sk_test_… (só a chave secreta)" spellcheck="false"></label>
+            <div class="actions"><button type="button" class="btn btn--glass btn--sm" id="ed-key-clear" hidden>Remover chave própria</button></div>
+          </section>
+
+          <section class="card glass">
+            <h3 class="card__title">Modelo da página</h3>
+            <label class="field"><span class="sr-only">Modelo</span>
+              <select id="ed-template">
+                <option value="simple">Simples — só mostra dados reais (recomendado)</option>
+                <option value="clone">Atual — estilo GoFundMe, com valores arrecadados e doadores fictícios</option>
+              </select></label>
+            <p class="note note--warn" id="ed-tpl-warn" hidden>Esse modelo exibe valores arrecadados e doadores que não existem. Recomendo o modelo Simples.</p>
+          </section>
+
+          <div class="savebar glass">
+            <button type="button" class="btn btn--danger" id="ed-delete">Excluir página</button>
+            <button type="button" class="btn btn--primary" id="ed-save">Salvar alterações</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PAGAMENTO ============ -->
+      <section id="panel-pay" class="panel" role="tabpanel" aria-labelledby="tab-pay" hidden>
+        <section class="card glass">
+          <div class="card__head">
+            <h2>Pagamento com Stripe</h2>
+            <span id="pay-badge" class="pill">Verificando…</span>
+          </div>
+          <p class="lead">Configure uma vez. O botão <b>Donate</b> de todas as páginas abre o checkout e o pagamento acontece na página segura da Stripe: o cartão nunca passa pelo seu servidor.</p>
+
+          <ol class="howto">
+            <li><span class="howto__n">1</span><div>Abra <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">dashboard.stripe.com/apikeys</a>.</div></li>
+            <li><span class="howto__n">2</span><div>Copie a <b>Secret key</b>. Ela começa com <code>sk_live_</code>. Para testar sem cobrar, use <code>sk_test_</code>.</div></li>
+            <li><span class="howto__n">3</span><div>Cole abaixo e toque em <b>Salvar e testar</b>. Validamos a chave na Stripe antes de guardar.</div></li>
+          </ol>
+
+          <label class="field">
+            <span>Secret key</span>
+            <div class="input-row">
+              <input type="password" id="pay-key" autocomplete="off" placeholder="sk_live_… ou sk_test_…" spellcheck="false">
+              <button type="button" class="btn btn--glass btn--sm" id="pay-toggle" aria-pressed="false">Mostrar</button>
+            </div>
+            <small>A chave fica só no servidor (<code>data/settings.json</code>) e nunca aparece nas páginas públicas. A chave publicável (<code>pk_</code>) não é necessária.</small>
+          </label>
+          <div id="pay-msg" class="banner" role="status" hidden></div>
+          <div class="actions">
+            <button type="button" class="btn btn--danger" id="pay-clear" hidden>Remover chave</button>
+            <button type="button" class="btn btn--primary" id="pay-save">Salvar e testar</button>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

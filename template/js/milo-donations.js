@@ -1,0 +1,23 @@
+window.MILO_DONATIONS = [
+  { name: "Anonymous", amount: 52, time: "8 d", currency: "usd", anonymous: true, top: true },
+  { name: "Lara Archetti", amount: 18, time: "10 d", currency: "usd", initial: "L", top: true },
+  { name: "ביאנה קריץ", amount: 15, time: "11 d", currency: "usd", initial: "ב" },
+  { name: "Charlie Wookey", amount: 10, time: "10 d", currency: "usd", initial: "C" },
+  { name: "alexia georgiou", amount: 10, time: "13 d", currency: "usd", initial: "a" },
+  { name: "Anonymous", amount: 12, time: "9 d", currency: "usd", anonymous: true },
+  { name: "James Morrison", amount: 8, time: "12 d", currency: "usd", initial: "J" },
+  { name: "Anonymous", amount: 7, time: "14 d", currency: "usd", anonymous: true },
+  { name: "Priya Shah", amount: 8, time: "11 d", currency: "usd", initial: "P" },
+  { name: "Anonymous", amount: 6, time: "15 d", currency: "usd", anonymous: true },
+  { name: "Emma Walsh", amount: 7, time: "8 d", currency: "usd", initial: "E" },
+  { name: "Tom Hughes", amount: 5, time: "16 d", currency: "usd", initial: "T" },
+  { name: "Anonymous", amount: 8, time: "13 d", currency: "usd", anonymous: true },
+  { name: "Sophie Green", amount: 6, time: "10 d", currency: "usd", initial: "S" },
+  { name: "Marcus Lee", amount: 9, time: "12 d", currency: "usd", initial: "M" },
+  { name: "Anonymous", amount: 5, time: "17 d", currency: "usd", anonymous: true },
+  { name: "Hannah Cook", amount: 6, time: "9 d", currency: "usd", initial: "H" },
+  { name: "Ryan Patel", amount: 7, time: "14 d", currency: "usd", initial: "R" },
+  { name: "Anonymous", amount: 6, time: "11 d", currency: "usd", anonymous: true },
+  { name: "Olivia Barnes", amount: 7, time: "15 d", currency: "usd", initial: "O" },
+  { name: "Daniel Wright", amount: 5, time: "8 d", currency: "usd", initial: "D", first: true }
+];

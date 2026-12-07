@@ -9,7 +9,7 @@ function drawStatus(stripe) {
     badge.textContent = "não configurado";
   } else {
     badge.className = `pill ${stripe.mode === "live" ? "pill--ok" : "pill--warn"}`;
-    badge.textContent = `${stripe.mode === "live" ? "ativo (ao vivo)" : "modo teste"} · …${stripe.last4}`;
+    badge.textContent = `${stripe.mode === "live" ? "ativo (ao vivo)" : "modo teste"} · …${stripe.last4}${stripe.source === "env" ? " · ambiente" : ""}`;
   }
   $("pay-clear").hidden = !(stripe.configured && stripe.source === "painel");
 }

@@ -18,9 +18,11 @@ async function sendPage(res, file) {
   } catch {
     return notFound(res);
   }
-  if (!html.includes("/assets/utm.js")) {
-    const tag = '<script src="/assets/utm.js"></script>';
-    html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tag}\n</body>`) : html + tag;
+  const tags = [];
+  if (!html.includes("/assets/utm.js")) tags.push('<script src="/assets/utm.js"></script>');
+  if (!html.includes("/assets/meta-pixel.js")) tags.push('<script src="/assets/meta-pixel.js"></script>');
+  if (tags.length) {
+    html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tags.join("\n")}\n</body>`) : html + tags.join("\n");
   }
   res.writeHead(200, { "content-type": MIME[".html"], "cache-control": "no-cache" });
   res.end(html);

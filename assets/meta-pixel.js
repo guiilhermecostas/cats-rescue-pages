@@ -16,6 +16,12 @@
     fbq.version = "2.0";
     window.fbq = fbq;
   }
+  if (!document.querySelector('script[src*="connect.facebook.net/en_US/fbevents.js"]')) {
+    var sdk = document.createElement("script");
+    sdk.async = true;
+    sdk.src = "https://connect.facebook.net/en_US/fbevents.js";
+    document.head.appendChild(sdk);
+  }
 
   window.fbq("init", pixelId);
 
@@ -25,7 +31,7 @@
   window.MetaEvents = {
     pageView: function () { window.fbq("track", "PageView", {}, { eventID: pageEventId }); },
     initiateCheckout: function (amount, currency, slug) {
-      var id = eventIds.InitiateCheckout || (eventIds.InitiateCheckout = uid("ic"));
+      var id = uid("ic");
       window.fbq("track", "InitiateCheckout", {
         value: Number(amount || 0),
         currency: String(currency || "USD").toUpperCase(),
@@ -36,7 +42,8 @@
       sessionStorage.setItem("meta_initiate_checkout_id", id);
     },
     purchase: function (paymentIntentId, amount, currency, slug) {
-      var id = uid("purchase");
+      var stable = String(paymentIntentId || "payment_confirmed").replace(/[^a-zA-Z0-9]/g, "").slice(-24);
+      var id = "purchase_" + stable;
       window.fbq("track", "Purchase", {
         value: Number(amount || 0),
         currency: String(currency || "USD").toUpperCase(),
@@ -44,7 +51,16 @@
         content_ids: slug ? [slug] : [],
         content_type: "product",
       }, { eventID: id });
+      sessionStorage.setItem("meta_purchase_event_id", id);
       return id;
     },
   };
+
+  document.addEventListener("click", function (event) {
+    var link = event.target && event.target.closest ? event.target.closest("a[href*='/donate'], button[data-donate], .btn-donate") : null;
+    if (!link || /\/donate(?:[/?]|$)/.test(location.pathname) === false && !/\/donate(?:[/?]|$)/.test(link.getAttribute("href") || "")) return;
+    var slugMatch = location.pathname.match(/^\/([a-z0-9-]+)/);
+    var slug = slugMatch ? slugMatch[1] : "";
+    window.MetaEvents.initiateCheckout(10, "USD", slug);
+  }, true);
 })();

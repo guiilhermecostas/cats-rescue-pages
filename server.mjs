@@ -3,12 +3,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { config, SLUG_RE, RESERVED } from "./lib/config.mjs";
 import {
-  ADMIN_CSP, MIME, secureHeaders, isAdmin, notFound, methodNotAllowed, json, sendHtml, sendFile, describeError,
+  ADMIN_CSP, MIME, secureHeaders, isAdmin, notFound, methodNotAllowed, json, sendHtml, sendFile, describeError, readJson,
 } from "./lib/http.mjs";
 import { handleApi } from "./lib/admin-api.mjs";
 import { checkoutSession, readMeta } from "./lib/donate.mjs";
 import { renderCheckout, renderThanks } from "./lib/checkout.mjs";
-import { getSecretKey } from "./lib/stripe.mjs";
+import { getSecretKey, getPaymentIntentStatus } from "./lib/stripe.mjs";
+import { sendMetaPurchase } from "./lib/meta-purchase.mjs";
 
 /** Página pública (index.html) com o script que leva os parâmetros de anúncio (utm_*, fbclid...) até o checkout. */
 async function sendPage(res, file) {
@@ -88,6 +89,28 @@ async function handle(req, res) {
 
   // --- checkout público: cria a sessão de pagamento na Stripe (a chave secreta nunca sai do servidor)
   if (p === "/checkout/session") return req.method === "POST" ? json(res, 200, await checkoutSession(req)) : methodNotAllowed(res, "POST");
+
+  if (p === "/checkout/confirm") {
+    if (req.method !== "POST") return methodNotAllowed(res, "POST");
+    const body = await readJson(req);
+    const slug = String(body.slug || "");
+    const paymentIntentId = String(body.paymentIntentId || "");
+    if (!SLUG_RE.test(slug) || !/^pi_[A-Za-z0-9]+$/.test(paymentIntentId)) return json(res, 400, { error: "Invalid payment confirmation." });
+    const intent = await getPaymentIntentStatus({ slug, paymentIntentId });
+    if (intent.status !== "succeeded") return json(res, 409, { error: "Payment is not confirmed." });
+    const cookies = String(req.headers.cookie || "");
+    const fbp = cookies.match(/(?:^|;\s*)_fbp=([^;]+)/)?.[1] || "";
+    const fbc = cookies.match(/(?:^|;\s*)_fbc=([^;]+)/)?.[1] || "";
+    const sourceUrl = String(req.headers.referer || "");
+    const userAgent = String(req.headers["user-agent"] || "");
+    const clientIp = req.socket.remoteAddress || "";
+    const amount = Math.round(Number(intent.amount || 0) / 100);
+    const result = await sendMetaPurchase({
+      paymentIntentId, slug, amount, currency: intent.currency,
+      sourceUrl, clientIp, userAgent, fbp, fbc, params: body.params || {},
+    });
+    return json(res, 200, result);
+  }
 
   if (!read && !/^\/[a-z0-9-]+\/?$/.test(p)) return notFound(res);
   if (p.startsWith("/assets/")) return sendFile(res, path.join(config.assets, path.basename(p)), "public, max-age=300");

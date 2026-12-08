@@ -5,10 +5,12 @@
 // - expõe window.Utm.get() / window.Utm.withUtm(href) para o checkout usar
 (function () {
   var KEY = "tracking_params";
+  // Parâmetros que a Stripe acrescenta ao voltar do pagamento: não são rastreio e nunca devem seguir adiante.
+  var STRIPE_RETURN = /^(payment_intent|payment_intent_client_secret|setup_intent|setup_intent_client_secret|redirect_status|session_id)$/;
   function fromUrl() {
     var o = {};
     new URLSearchParams(location.search).forEach(function (v, k) {
-      if (k && !(k in o)) o[k] = v; // 1ª ocorrência de cada nome; valor vazio também vale (ex: ?src=)
+      if (k && !STRIPE_RETURN.test(k) && !(k in o)) o[k] = v; // 1ª ocorrência de cada nome; valor vazio também vale (ex: ?src=)
     });
     return o;
   }

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="campaign-title" content="{{title}}">
+  <title>Thank you | {{org}}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🐾%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/checkout-template/css/styles.css">
+  <link rel="stylesheet" href="/assets/checkout.css">
+  <script type="application/json" id="checkout-config">{{config}}</script>
+  {{stripe_script}}
+</head>
+<body>
+  <main class="thanks-wrap" id="thanks">
+    <p id="thanks-loading" class="pay-loading" role="status">Checking your payment…</p>
+
+    <section id="thanks-success" hidden>
+      <h1>Thank you for your kindness</h1>
+      <p>Your donation to <strong>{{title}}</strong> was received. A receipt is on its way to your email.</p>
+    </section>
+
+    <section id="thanks-processing" hidden>
+      <h1>Your payment is processing</h1>
+      <p>Your bank is still confirming it. You will get a receipt by email as soon as it goes through.</p>
+    </section>
+
+    <section id="thanks-failed" hidden>
+      <h1>Your payment didn't go through</h1>
+      <p>You have not been charged. Please try again or use another card.</p>
+      <a class="btn-donate" href="/{{slug}}/donate">Try again</a>
+    </section>
+
+    <section id="thanks-neutral" hidden>
+      <h1>Thank you</h1>
+      <p>If your payment went through, Stripe will email you a receipt shortly.</p>
+    </section>
+
+    <a class="thanks-back" href="/{{slug}}/">Back to the story</a>
+  </main>
+  <script src="/assets/utm.js"></script>
+  <script src="/assets/meta-pixel.js"></script>
+  <script src="/assets/thanks.js"></script>
+</body>
+</html>

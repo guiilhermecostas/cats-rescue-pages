@@ -193,8 +193,10 @@ async function enterPublish() {
   const stripe = settings.status === "fulfilled" ? settings.value.stripe : null;
   if (stripe?.configured) {
     pill.className = "pill pill--ok";
-    pill.textContent = `Stripe ativa (${stripe.mode === "live" ? "ao vivo" : "modo teste"})`;
-    $("wz-go-pay").hidden = true;
+    const where = stripe.checkout === "inline" ? "formulário na página" : "página da Stripe";
+    pill.textContent = `Stripe ativa (${stripe.mode === "live" ? "ao vivo" : "modo teste"}) · ${where}`;
+    $("wz-go-pay").hidden = stripe.checkout === "inline";
+    if (stripe.checkout !== "inline") $("wz-go-pay").textContent = "Adicionar chave publicável";
   } else {
     pill.className = "pill pill--warn";
     pill.textContent = "Stripe ainda não configurada";

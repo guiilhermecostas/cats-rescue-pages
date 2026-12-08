@@ -210,7 +210,7 @@ try {
 
   await step("a página publicada confere com o que foi escolhido", async () => {
     const html = await (await fetch(`${BASE}/e2e-cat/`)).text();
-    check("título, meta e texto editado estão na página", html.includes("My Custom Title") && html.includes("$2,500") && html.includes("EDITADO PELA ANA."));
+    check("título, meta e texto editado estão na página", html.includes("My Custom Title") && html.includes("$2.5K") && html.includes("EDITADO PELA ANA."));
     check("a página usa o título escolhido no checkout", (await (await fetch(`${BASE}/e2e-cat/donate`)).text()).includes("My Custom Title"));
     const c1 = Buffer.from(await (await fetch(`${BASE}/e2e-cat/cover.jpg`)).arrayBuffer());
     const c2 = Buffer.from(await (await fetch(`${BASE}/e2e-cat/cover2.jpg`)).arrayBuffer());
@@ -229,7 +229,7 @@ try {
     await ui.shot("06-desktop-claro-lista");
     await ui.eval(`[...document.querySelectorAll('#pg-list .page-card')].find(c => c.textContent.includes('/e2e-cat')).querySelector('button').click()`);
     await ui.waitFor(`document.querySelector('#pg-edit-view') && !document.querySelector('#pg-edit-view').hidden && document.querySelector('#ed-title').value`, "editor aberto");
-    check("editor carrega os dados da página", (await ui.value("#ed-title")) === "My Custom Title" && (await ui.value("#ed-goal")) === "$2,500" && (await ui.value("#ed-desc")).includes("EDITADO PELA ANA."));
+    check("editor carrega os dados da página", (await ui.value("#ed-title")) === "My Custom Title" && (await ui.value("#ed-goal")) === "$2.5K" && (await ui.value("#ed-desc")).includes("EDITADO PELA ANA."));
     check("mostra as 2 fotos atuais", (await ui.eval(`document.querySelectorAll('#ed-ph1 img, #ed-ph2 img').length`)) === 2);
     await ui.shot("07-desktop-claro-editor");
 
@@ -246,7 +246,7 @@ try {
     await ui.waitFor(`document.querySelector('#toasts .toast')`, "aviso de salvo");
     check("salvar mostra aviso de sucesso", /salvas/.test(await ui.text("#toasts .toast")));
     const html = await (await fetch(`${BASE}/e2e-cat/`)).text();
-    check("página pública atualizada (título e meta)", html.includes("Edited From Panel") && html.includes("$7,000"));
+    check("página pública atualizada (título e meta)", html.includes("Edited From Panel") && html.includes("$7K"));
     const n1 = Buffer.from(await (await fetch(`${BASE}/e2e-cat/cover.jpg`)).arrayBuffer());
     check("foto do slide 2 foi trocada pelo arquivo enviado (slide 1 não mudou)", !Buffer.from(await (await fetch(`${BASE}/e2e-cat/cover2.jpg`)).arrayBuffer()).equals(frame5) && (n1.equals(frame4) || n1.equals(frame5)));
 
@@ -316,8 +316,13 @@ try {
     check("chave válida: aceita, conta exibida, campo limpo", (await ui.text("#pay-msg")).includes("Conta de Teste") && (await ui.value("#pay-key")) === "" && (await ui.text("#pay-badge")).includes("…KKKK"));
     check("botão de remover aparece", await ui.visible("#pay-clear"));
     check("a chave inteira não aparece em nenhum lugar da tela", !(await ui.eval(`document.body.innerText.includes('K'.repeat(30))`)));
-    const donate = await (await fetch(`${BASE}/e2e-cat/donate`)).text();
-    check("com a chave salva, o checkout público libera a doação", !donate.includes("not open yet") && donate.includes("Donate $50"));
+    const checkoutMode = async () => JSON.parse((await (await fetch(`${BASE}/e2e-cat/donate`)).text()).match(/id="checkout-config">(.*?)<\/script>/s)[1]).mode;
+    check("só com a chave secreta, a doação vai para a página da Stripe (hosted)", (await checkoutMode()) === "hosted" && /página de pagamento da Stripe/.test(await ui.text("#pay-checkout")));
+    await ui.type("#pay-publishable-key", "pk_test_" + "P".repeat(30));
+    await ui.click("#pay-save");
+    await ui.waitFor(`document.querySelector('#pay-pk-status').textContent.includes('…PPPP')`, "publicável salva");
+    check("chave publicável salva: aparece só o final e o campo limpa", (await ui.value("#pay-publishable-key")) === "" && !(await ui.eval(`document.body.innerText.includes('P'.repeat(30))`)));
+    check("com as duas chaves, o formulário passa a ficar na página (inline)", (await checkoutMode()) === "inline" && /direto na página/.test(await ui.text("#pay-checkout")));
     await ui.click("#pay-clear");
     await ui.waitFor(`document.querySelector('#pay-badge').textContent.includes('não configurado')`, "removida");
     check("remover chave volta ao estado inicial", true);

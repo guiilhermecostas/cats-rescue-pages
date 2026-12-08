@@ -15,10 +15,16 @@ COPY server.mjs ./
 COPY lib ./lib
 COPY admin ./admin
 COPY assets ./assets
+COPY views ./views
+# só o que o checkout usa do modelo (CSS, fontes, imagens); o JS do modelo original não vai para a imagem
+COPY template/checkout/css ./template/checkout/css
+COPY template/checkout/fonts ./template/checkout/fonts
+COPY template/checkout/images ./template/checkout/images
 COPY sites ./seed/sites
 COPY docker-entrypoint.sh ./
 
 ENV NODE_ENV=production \
+    PAGE_TEMPLATE=simple \
     PORT=10000 \
     DATA_DIR=/var/data/data \
     SITES_DIR=/var/data/sites

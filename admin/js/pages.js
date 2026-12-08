@@ -68,7 +68,9 @@ function drawTemplateInfo(template) {
 function drawKey(status) {
   const badge = $("ed-key-badge");
   badge.className = `pill ${status.configured ? "pill--ok" : ""}`;
-  badge.textContent = status.configured ? `chave própria (${status.mode}) · …${status.last4}` : "usa a chave geral";
+  badge.textContent = status.configured
+    ? `chave própria (${status.mode === "live" ? "ao vivo" : "teste"}) · …${status.last4} · ${status.checkout === "inline" ? "formulário na página" : "página da Stripe"}`
+    : "usa a chave geral";
   $("ed-key-clear").hidden = !status.configured;
 }
 
@@ -86,7 +88,7 @@ export async function openEditor(slug) {
     $("ed-donation").value = page.donationUrl;
     $("ed-video").value = page.videoUrl;
     $("ed-template").value = page.template;
-    for (const id of ["ed-key", "ed-file1", "ed-file2"]) $(id).value = "";
+    for (const id of ["ed-key", "ed-pk", "ed-file1", "ed-file2"]) $(id).value = "";
     $("ed-legacy").hidden = !page.legacy;
     drawTemplateInfo(page.template);
     drawKey(stripe);
@@ -117,10 +119,11 @@ async function save() {
       swapPhotos: edits.swap && !edits.photo1 && !edits.photo2, removePhoto2: edits.rm2,
     };
     if ($("ed-key").value.trim()) body.stripeSecretKey = $("ed-key").value;
+    if ($("ed-pk").value.trim()) body.stripePublishableKey = $("ed-pk").value;
     const result = await post(`/api/pages/${encodeURIComponent(current.slug)}`, body);
     current = result.page;
     Object.assign(edits, { photo1: null, photo2: null, swap: false, rm2: false });
-    for (const id of ["ed-key", "ed-file1", "ed-file2"]) $(id).value = "";
+    for (const id of ["ed-key", "ed-pk", "ed-file1", "ed-file2"]) $(id).value = "";
     $("ed-legacy").hidden = true;
     $("ed-template").value = current.template;
     drawTemplateInfo(current.template);

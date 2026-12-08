@@ -28,6 +28,12 @@
   var pageEventId = eventIds.PageView || (eventIds.PageView = uid("pv"));
   window.fbq("track", "PageView", {}, { eventID: pageEventId });
 
+  /** Título real da campanha (a página o declara em <meta name="campaign-title">); senão o nome da página. */
+  function contentName(slug) {
+    var meta = document.querySelector('meta[name="campaign-title"]');
+    return (meta && meta.content) || slug || "donation";
+  }
+
   window.MetaEvents = {
     pageView: function () { window.fbq("track", "PageView", {}, { eventID: pageEventId }); },
     initiateCheckout: function (amount, currency, slug) {
@@ -35,7 +41,7 @@
       window.fbq("track", "InitiateCheckout", {
         value: Number(amount || 0),
         currency: String(currency || "USD").toUpperCase(),
-        content_name: "online payment 004",
+        content_name: contentName(slug),
         content_ids: slug ? [slug] : [],
         content_type: "product",
       }, { eventID: id });
@@ -47,7 +53,7 @@
       window.fbq("track", "Purchase", {
         value: Number(amount || 0),
         currency: String(currency || "USD").toUpperCase(),
-        content_name: "online payment 004",
+        content_name: contentName(slug),
         content_ids: slug ? [slug] : [],
         content_type: "product",
       }, { eventID: id });

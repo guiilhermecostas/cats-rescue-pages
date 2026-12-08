@@ -1,33 +1,39 @@
-:root{--text:#232323;--muted:#6f6f6f;--border:#dcdcdc;--green:#1f7a4d;--green-dark:#16603c;--soft:#f5f8f6}
-*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:"DM Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:#fff;line-height:1.5}
-.page{max-width:560px;margin:0 auto;padding:20px 20px 48px}
-.page--center{text-align:center;padding-top:64px}
-.back{display:inline-block;margin-bottom:18px;color:var(--muted);font-size:.92rem;text-decoration:none}
-.back:hover{color:var(--text)}
-.title{margin:0 0 8px;font-size:1.65rem;line-height:1.2;font-weight:800;text-wrap:balance}
-.sub{margin:0 0 24px;color:var(--muted)}
-.heart{font-size:3rem;margin-bottom:8px}
+/* Complemento do checkout: usa as variáveis e componentes de /checkout-template/css/styles.css */
 
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
-.chip{min-height:52px;border:2px solid var(--border);border-radius:12px;background:#fff;font:inherit;font-weight:800;font-size:1.05rem;cursor:pointer;color:var(--text)}
-.chip:hover{border-color:#999}
-.chip.is-selected{border-color:var(--green);background:var(--soft);color:var(--green-dark)}
+.pay-noscript { margin: 16px; padding: 12px 14px; border-radius: var(--radius); background: #fff4e5; color: #7a4a00; }
 
-.custom{display:flex;align-items:center;gap:10px;border:2px solid var(--border);border-radius:12px;padding:10px 14px;background:#fff}
-.custom:focus-within{border-color:var(--green)}
-.cur{display:flex;flex-direction:column;font-weight:800;font-size:1.1rem;line-height:1.1}
-.cur small{font-size:.65rem;color:var(--muted);font-weight:600}
-.custom input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:1.8rem;font-weight:800;text-align:right;background:transparent}
-.cents{font-size:1.8rem;font-weight:800;color:var(--muted)}
-.err{margin:10px 0 0;color:#b42318;font-size:.92rem}
+/* botões Apple Pay / Google Pay (Express Checkout Element) */
+.pay-express { margin: 0 0 4px; }
+.pay-express[hidden] { display: none; }
+.pay-express__element { min-height: 48px; }
+.pay-divider { display: flex; align-items: center; gap: 12px; margin: 16px 0 14px; color: var(--text-muted); font-size: 13px; }
+.pay-divider::before, .pay-divider::after { content: ""; flex: 1; height: 1px; background: var(--border-soft); }
 
-.summary{margin-top:28px;padding-top:20px;border-top:1px solid var(--border)}
-.summary h2{margin:0 0 12px;font-size:1.1rem}
-.row{display:flex;justify-content:space-between;padding:6px 0}
-.row.total{font-weight:800;border-top:1px solid var(--border);margin-top:6px;padding-top:12px}
-.pay{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:18px;border:0;border-radius:999px;background:var(--green);color:#fff;font:inherit;font-weight:800;font-size:1.05rem;cursor:pointer;text-decoration:none}
-.pay:hover{background:var(--green-dark)}
-.pay:disabled{opacity:.55;cursor:not-allowed}
-.pay--link{max-width:320px;margin:24px auto 0}
-.note{margin:12px 0 0;color:var(--muted);font-size:.88rem;text-align:center}
+/* caixa com os dados e o cartão */
+.pay-box { padding: 16px; }
+.pay-card { min-height: 160px; }
+.pay-loading { margin: 0; padding: 12px 0; color: var(--text-muted); font-size: 13px; }
+
+/* mensagens */
+.stripe-inline__status { min-height: 20px; margin: 10px 0 0; }
+.stripe-inline__status.is-info { color: var(--text-muted); }
+
+/* botão de doar: estados */
+.btn-donate:disabled { opacity: .55; cursor: not-allowed; filter: none; }
+.btn-donate.is-busy { cursor: progress; }
+.amount-chip:focus-visible, .btn-donate:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+
+/* pagamento desligado ou em modo "página da Stripe": some o formulário */
+#pay-section[hidden] { display: none; }
+
+/* página de agradecimento */
+.thanks-wrap { max-width: 480px; margin: 0 auto; padding: 72px 24px; text-align: center; }
+.thanks-wrap h1 { margin: 0 0 12px; font-size: 26px; line-height: 1.25; }
+.thanks-wrap p { margin: 0 0 8px; color: var(--text); }
+.thanks-wrap .btn-donate { display: inline-block; width: auto; margin-top: 20px; text-decoration: none; text-align: center; }
+.thanks-back { display: inline-block; margin-top: 24px; }
+.thanks-wrap [hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

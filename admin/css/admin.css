@@ -148,6 +148,7 @@ details.more > summary { cursor: pointer; font-weight: 600; padding: 12px 0 6px;
 .banner, .note { padding: 12px 16px; border-radius: var(--r-md); font-size: .94rem; line-height: 1.45; margin-top: 14px; }
 .banner--error { background: var(--bad-bg); color: var(--bad); }
 .banner--ok { background: var(--ok-bg); color: var(--ok); }
+.banner--warn { background: var(--warn-bg); color: var(--warn); }
 .note--warn { background: var(--warn-bg); color: var(--warn); }
 .hint { color: var(--label-3); font-size: .88rem; margin-top: 10px; }
 .toasts { position: fixed; z-index: 50; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: grid; gap: 10px; width: min(92vw, 420px); pointer-events: none; }

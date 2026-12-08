@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="campaign-title" content="{{title}}">
+  <title>Donate — {{title}} | {{org}}</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🐾%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://js.stripe.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/checkout-template/css/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/checkout-template/css/styles.css">
+  <link rel="stylesheet" href="/assets/checkout.css">
+  <script type="application/json" id="checkout-config">{{config}}</script>
+  {{stripe_script}}
+</head>
+<body>
+  <noscript><p class="pay-noscript">Please enable JavaScript to donate.</p></noscript>
+  <div class="page">
+    <main class="content" id="checkout-content">
+
+      <section class="hero">
+        <div class="hero__text">
+          <h1 class="hero__title">{{title}}</h1>
+          <p class="hero__subtitle">Your gift goes to {{org}}. Thank you for helping.</p>
+        </div>
+      </section>
+
+      <section class="amounts" aria-label="Donation amount">
+        <div class="amount-grid" id="amount-grid">
+          <button type="button" class="amount-chip is-selected" data-amount="10" aria-pressed="true"><span>$10</span></button>
+          <button type="button" class="amount-chip" data-amount="25" aria-pressed="false"><span>$25</span></button>
+          <button type="button" class="amount-chip" data-amount="50" aria-pressed="false"><span>$50</span></button>
+          <button type="button" class="amount-chip" data-amount="100" aria-pressed="false"><span>$100</span></button>
+          <button type="button" class="amount-chip" data-amount="200" aria-pressed="false"><span>$200</span></button>
+          <button type="button" class="amount-chip" data-amount="500" aria-pressed="false"><span>$500</span></button>
+        </div>
+        <div class="custom-amount-shell">
+          <div class="custom-amount" id="custom-amount-box">
+            <div class="custom-amount__row">
+              <div class="custom-amount__currency">
+                <span class="custom-amount__symbol">$</span>
+                <span class="custom-amount__code">USD</span>
+              </div>
+              <div class="custom-amount__value-wrap">
+                <input type="text" inputmode="numeric" id="custom-amount" class="custom-amount__input" value="10" autocomplete="off" aria-label="Donation amount in US dollars" aria-describedby="custom-amount-error">
+                <span class="custom-amount__suffix">.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="custom-amount__error" id="custom-amount-error" role="alert" hidden>Please enter an amount between $1 and $10,000.</p>
+      </section>
+
+      <section class="payment-method" id="pay-section" aria-labelledby="payment-method-title">
+        <h2 id="payment-method-title" class="section-title">Payment method</h2>
+
+        <div id="pay-area">
+          <div class="pay-express" id="express-checkout-wrap" hidden>
+            <div id="express-checkout-element" class="pay-express__element"></div>
+            <p class="pay-divider"><span>Or pay with card</span></p>
+          </div>
+
+          <div class="payment-method__box pay-box">
+            <div class="payment-method__identity">
+              <div class="field field--float">
+                <input type="email" id="donor-email" class="field__input" name="email" autocomplete="email" placeholder="Email address" inputmode="email" maxlength="254" required>
+                <label class="field__float" for="donor-email">Email address</label>
+              </div>
+              <div class="field field--float">
+                <input type="text" id="donor-first-name" class="field__input" name="given-name" autocomplete="given-name" placeholder="First name" maxlength="60">
+                <label class="field__float" for="donor-first-name">First name</label>
+              </div>
+              <div class="field field--float">
+                <input type="text" id="donor-last-name" class="field__input" name="family-name" autocomplete="family-name" placeholder="Last name" maxlength="60">
+                <label class="field__float" for="donor-last-name">Last name</label>
+              </div>
+            </div>
+            <div id="stripe-payment-element" class="pay-card" aria-live="polite"><p class="pay-loading">Loading secure payment form…</p></div>
+          </div>
+        </div>
+
+        <p id="stripe-status" class="stripe-inline__status" role="alert" aria-live="assertive"></p>
+      </section>
+
+      <section class="summary card card--plain">
+        <h2 class="section-title">Your donation</h2>
+        <dl class="summary-list">
+          <div class="summary-row">
+            <dt>Your donation</dt>
+            <dd id="summary-donation">$10.00</dd>
+          </div>
+          <div class="summary-row summary-row--total">
+            <dt>Total due today</dt>
+            <dd id="summary-total">$10.00</dd>
+          </div>
+        </dl>
+        <div class="checkout-sticky" id="checkout-sticky">
+          <button type="button" class="btn-donate" id="btn-donate">Donate $10</button>
+        </div>
+        <p class="legal legal--inline">Payments are processed securely by Stripe. {{org}} never sees or stores your card details. A receipt is emailed to you.</p>
+      </section>
+
+      <section class="guarantee card card--plain">
+        <hr class="section-divider" aria-hidden="true">
+        <div class="guarantee__head">
+          <img src="/checkout-template/images/security.png" alt="" class="guarantee__icon" width="36" height="36" aria-hidden="true">
+          <div class="guarantee__copy">
+            <h2 class="guarantee__title">Secure payment</h2>
+            <p class="guarantee__text">Your card details are encrypted and sent straight to Stripe. Apple Pay and Google Pay never share your card number.</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="/assets/utm.js"></script>
+  <script src="/assets/meta-pixel.js"></script>
+  <script src="/assets/checkout.js"></script>
+</body>
+</html>

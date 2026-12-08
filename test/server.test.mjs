@@ -127,31 +127,73 @@ describe("arquivos estáticos e travessia de pastas", () => {
   });
 });
 
-describe("Stripe: chave geral", () => {
+describe("Stripe: chaves gerais", () => {
+  const ACCOUNT = "51TESTACCOUNT0"; // trecho que identifica a conta nas chaves reais
+  const SK = `sk_test_${ACCOUNT}${"s".repeat(24)}`;
+  const PK = `pk_test_${ACCOUNT}${"p".repeat(24)}`;
+  const status = async () => (await s.api("/api/settings")).data.stripe;
+
   it("começa sem chave", async () => {
-    assert.deepEqual((await s.api("/api/settings")).data, { stripe: { configured: false } });
+    assert.deepEqual((await s.api("/api/settings")).data, { stripe: { configured: false, publishable: { configured: false }, checkout: "off" } });
   });
-  it("recusa chave publicável, formato inválido e chave que a Stripe rejeita", async () => {
-    const pk = await s.api("/api/settings", { stripeSecretKey: "pk_test_" + "a".repeat(30), stripePublishableKey: "pk_test_" + "a".repeat(30) });
-    assert.equal(pk.status, 400); assert.match(pk.data.error, /PUBLICÁVEL/);
-    const bad = await s.api("/api/settings", { stripeSecretKey: "banana", stripePublishableKey: "pk_test_valid" });
+  it("recusa chave no campo errado, formato inválido e chave que a Stripe rejeita", async () => {
+    const swapped = await s.api("/api/settings", { stripeSecretKey: PK });
+    assert.equal(swapped.status, 400); assert.match(swapped.data.error, /PUBLICÁVEL/);
+    const swapped2 = await s.api("/api/settings", { stripePublishableKey: SK });
+    assert.equal(swapped2.status, 400); assert.match(swapped2.data.error, /SECRETA/);
+    const bad = await s.api("/api/settings", { stripeSecretKey: "banana" });
     assert.equal(bad.status, 400); assert.match(bad.data.error, /Formato inválido/);
-    const rejected = await s.api("/api/settings", { stripeSecretKey: "sk_test_BADKEY" + "x".repeat(20), stripePublishableKey: "pk_test_valid" });
+    const badPk = await s.api("/api/settings", { stripePublishableKey: "pk_test_curta" });
+    assert.equal(badPk.status, 400); assert.match(badPk.data.error, /Formato inválido/);
+    const rejected = await s.api("/api/settings", { stripeSecretKey: "sk_test_BADKEY" + "x".repeat(20) });
     assert.equal(rejected.status, 400); assert.match(rejected.data.error, /recusou/);
-    assert.equal((await s.api("/api/settings")).data.stripe.configured, false);
+    assert.equal((await status()).configured, false, "nada foi gravado");
   });
-  it("salva chave válida, mascara na resposta e guarda com permissão 600", async () => {
-    const key = "sk_test_" + "A1b2C3d4".repeat(4);
-    const r = await s.api("/api/settings", { stripeSecretKey: key, stripePublishableKey: "pk_test_" + "P".repeat(30) });
+  it("salva as duas chaves, mascara na resposta e guarda com permissão 600", async () => {
+    const r = await s.api("/api/settings", { stripeSecretKey: SK, stripePublishableKey: PK });
     assert.equal(r.status, 200);
-    assert.equal(r.data.stripe.mode, "test"); assert.equal(r.data.stripe.last4, key.slice(-4)); assert.equal(r.data.stripe.account, "Conta de Teste");
-    assert.equal(JSON.stringify((await s.api("/api/settings")).data).includes(key), false, "a chave inteira nunca volta para o navegador");
-    const file = path.join(s.env.DATA_DIR, "settings.json");
-    assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
+    const st = r.data.stripe;
+    assert.equal(st.mode, "test"); assert.equal(st.last4, SK.slice(-4)); assert.equal(st.account, "Conta de Teste");
+    assert.equal(st.publishable.last4, PK.slice(-4)); assert.equal(st.checkout, "inline"); assert.equal(st.warning, "");
+    const shown = JSON.stringify((await s.api("/api/settings")).data);
+    assert.equal(shown.includes(SK) || shown.includes(PK), false, "as chaves inteiras nunca voltam para o navegador");
+    assert.equal((await fs.stat(path.join(s.env.DATA_DIR, "settings.json"))).mode & 0o777, 0o600);
   });
-  it("remover a chave", async () => {
+  it("campo ausente não mexe; \"\" remove só aquele campo", async () => {
+    const only = await s.api("/api/settings", { stripePublishableKey: "" });
+    assert.equal(only.data.stripe.publishable.configured, false);
+    assert.equal(only.data.stripe.last4, SK.slice(-4), "a secreta continua salva");
+    assert.equal(only.data.stripe.checkout, "hosted", "sem a publicável: página de pagamento da Stripe");
+    assert.equal((await s.api("/api/settings", { stripePublishableKey: PK })).data.stripe.checkout, "inline");
+  });
+  it("secreta e publicável de modos diferentes (teste x ao vivo) são recusadas e nada é gravado", async () => {
+    const r = await s.api("/api/settings", { stripePublishableKey: `pk_live_${ACCOUNT}${"p".repeat(24)}` });
+    assert.equal(r.status, 400); assert.match(r.data.error, /não combinam/);
+    assert.equal((await status()).publishable.mode, "test");
+  });
+  it("avisa (sem bloquear) quando as chaves parecem ser de contas diferentes", async () => {
+    const r = await s.api("/api/settings", { stripePublishableKey: "pk_test_" + "Z".repeat(30) });
+    assert.equal(r.status, 200); assert.match(r.data.stripe.warning, /contas Stripe diferentes/);
+    await s.api("/api/settings", { stripePublishableKey: PK });
+  });
+  it("chave restrita (rk_) sem permissão de ler a conta é aceita, com aviso", async () => {
+    const r = await s.api("/api/settings", { stripeSecretKey: "rk_test_LIMITED" + "x".repeat(20) });
+    assert.equal(r.status, 200); assert.equal(r.data.stripe.limited, true);
+    await s.api("/api/settings", { stripeSecretKey: SK });
+  });
+  it("Apple Pay: registra o domínio na Stripe (só o administrador)", async () => {
+    for (const domain of ["localhost", "https://x", "sem ponto", ""]) {
+      assert.equal((await s.api("/api/settings/payment-domain", { domain })).status, 400, domain);
+    }
+    const r = await s.api("/api/settings/payment-domain", { domain: "Meusite.ORG" });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.data.domain, { domain: "meusite.org", applePay: "active", googlePay: "active" });
+    assert.equal((await s.api("/api/settings/payment-domain", { domain: "meusite.org" }, { as: "visitor" })).status, 404);
+  });
+  it("remover as chaves", async () => {
     const r = await s.api("/api/settings", { stripeSecretKey: "", stripePublishableKey: "" });
-    assert.equal(r.data.stripe.configured, false);
+    const { configured, publishable, checkout } = r.data.stripe;
+    assert.deepEqual({ configured, publishable, checkout }, { configured: false, publishable: { configured: false }, checkout: "off" });
   });
 });
 
@@ -270,109 +312,311 @@ describe("páginas: publicar, ler, editar, excluir", () => {
   });
 });
 
-describe("checkout com Stripe e parâmetros de anúncio", () => {
+describe("checkout: só Stripe (cartão, Apple Pay, Google Pay)", () => {
+  const ACCOUNT = "51TESTACCOUNT0";
+  const SK = `sk_test_${ACCOUNT}${"s".repeat(24)}`;
+  const PK = `pk_test_${ACCOUNT}${"p".repeat(24)}`;
+  const TITLE_WITH_HTML = `Cat "Quote" <b>bold</b> & more`;
   const session = (body, init) => s.api("/checkout/session", body, init);
+  const intent = (body, init) => s.api("/checkout/intent", body, init);
+  const calls = async (suffix) => (await s.stripeCalls()).filter((c) => c.url.endsWith(suffix));
+  const page = async (slug, sub = "donate") => {
+    const res = await s.request(`/${slug}/${sub}`);
+    const html = await res.text();
+    const cfg = JSON.parse(html.match(/<script type="application\/json" id="checkout-config">(.*?)<\/script>/s)[1]);
+    return { res, html, cfg };
+  };
+  const stripeScript = '<script src="https://js.stripe.com/v3/"></script>';
+
   before(async () => {
     await s.api("/api/publish", publishBody(await makeJob(s), { slug: "cat901", title: "Checkout Cat" }));
     await s.api("/api/publish", publishBody(await makeJob(s), { slug: "cat902", title: "FAILME please" }));
+    await s.api("/api/publish", publishBody(await makeJob(s), { slug: "cat903", title: TITLE_WITH_HTML }));
   });
 
-  it("sem chave: página avisa e a API recusa", async () => {
-    assert.match(await (await s.request("/cat901/donate")).text(), /Donations are not open yet/);
-    const r = await session({ slug: "cat901", amount: 25 });
-    assert.equal(r.status, 400); assert.match(r.data.error, /not available yet/);
+  it("sem chave (modo off): a página avisa e as duas rotas recusam", async () => {
+    const { html, cfg } = await page("cat901");
+    assert.deepEqual(cfg, { slug: "cat901", mode: "off", publishableKey: "" });
+    assert.equal(html.includes(stripeScript), false, "sem formulário, sem Stripe.js");
+    for (const call of [session, intent]) {
+      const r = await call({ slug: "cat901", amount: 25 });
+      assert.equal(r.status, 400); assert.match(r.data.error, /not available yet/);
+    }
   });
 
-  it("com chave: página liberada e sessão criada com valor, título e retorno corretos", async () => {
-    await s.api("/api/settings", { stripeSecretKey: "sk_test_" + "G".repeat(30), stripePublishableKey: "pk_test_" + "P".repeat(30) });
-    assert.match(await (await s.request("/cat901/donate")).text(), /var ready = true;/, "o botão Donate fica liberado");
+  it("só com a chave secreta (modo hosted): leva para a página da Stripe, com o título real", async () => {
+    await s.api("/api/settings", { stripeSecretKey: SK });
+    const { html, cfg } = await page("cat901");
+    assert.deepEqual(cfg, { slug: "cat901", mode: "hosted", publishableKey: "" });
+    assert.equal(html.includes(stripeScript), false);
     const r = await session({ slug: "cat901", amount: 25 });
-    assert.equal(r.status, 200); assert.equal(r.data.url, "https://checkout.stripe.test/session");
-    const call = (await s.stripeCalls()).filter((c) => c.url.endsWith("/v1/checkout/sessions")).at(-1);
+    assert.equal(r.status, 200); assert.equal(r.data.url, "https://checkout.stripe.com/c/pay/test_session");
+    const call = (await calls("/v1/checkout/sessions")).at(-1);
     assert.equal(call.body["line_items[0][price_data][unit_amount]"], "2500");
-    assert.equal(call.body["line_items[0][price_data][product_data][name]"], "online payment 004");
+    assert.equal(call.body["line_items[0][price_data][product_data][name]"], "Checkout Cat", "o que a pessoa paga aparece com o nome real da campanha");
+    assert.equal(call.body["payment_intent_data[description]"], "Donation to Cats Rescue: Checkout Cat");
     assert.equal(call.body["line_items[0][price_data][currency]"], "usd");
     assert.equal(call.body.mode, "payment");
     assert.equal(call.body.success_url, `${s.base}/cat901/thanks`);
     assert.equal(call.body.cancel_url, `${s.base}/cat901/donate`);
     assert.equal(call.body["metadata[page]"], "cat901");
+    const noForm = await intent({ slug: "cat901", amount: 25 });
+    assert.equal(noForm.status, 400, "sem a publicável não há pagamento na página");
   });
 
-  it("leva TODOS os parâmetros (utm_*, ttclid, fbclid, personalizados) para metadados e URLs de retorno", async () => {
+  it("com as duas chaves (modo inline): formulário na página e pagamento criado com os dados reais", async () => {
+    await s.api("/api/settings", { stripePublishableKey: PK });
+    const { html, cfg } = await page("cat901");
+    assert.deepEqual(cfg, { slug: "cat901", mode: "inline", publishableKey: PK });
+    assert.ok(html.includes(stripeScript), "Stripe.js vem direto de js.stripe.com");
+    const r = await intent({ slug: "cat901", amount: 25, email: "doador@example.com", attempt: "abc12345-xyz", params: { utm_source: "tiktok" } });
+    assert.equal(r.status, 200);
+    assert.equal(r.data.clientSecret, "pi_test_secret");
+    assert.equal(r.data.returnUrl, `${s.base}/cat901/thanks?utm_source=tiktok`);
+    const call = (await calls("/v1/payment_intents")).at(-1);
+    assert.equal(call.auth, `Bearer ${SK}`);
+    assert.equal(call.body.amount, "2500");
+    assert.equal(call.body.currency, "usd");
+    assert.equal(call.body["payment_method_types[0]"], "card");
+    assert.equal(call.body.description, "Donation to Cats Rescue: Checkout Cat");
+    assert.equal(call.body["metadata[page]"], "cat901");
+    assert.equal(call.body["metadata[campaign]"], "Checkout Cat");
+    assert.equal(call.body["metadata[utm_source]"], "tiktok");
+    assert.equal(call.body.receipt_email, "doador@example.com");
+    assert.match(call.idempotencyKey, /^donate-cat901-abc12345-xyz-2500-[0-9a-f]{10}$/, "repetir o clique não cobra duas vezes");
+    assert.equal(JSON.stringify(call.body).includes("online payment 004"), false, "nada de nome genérico no que se cobra");
+  });
+
+  it("parâmetros de retorno da Stripe (inclui o client_secret) nunca viram metadado nem voltam na URL", async () => {
+    const params = { utm_source: "tiktok", payment_intent: "pi_x", payment_intent_client_secret: "pi_x_secret_y", redirect_status: "failed" };
+    const r = await intent({ slug: "cat901", amount: 10, params });
+    assert.equal(r.status, 200);
+    const call = (await calls("/v1/payment_intents")).at(-1);
+    assert.equal(call.body["metadata[utm_source]"], "tiktok");
+    assert.equal(JSON.stringify(call.body).includes("pi_x_secret_y"), false);
+    assert.equal(r.data.returnUrl, `${s.base}/cat901/thanks?utm_source=tiktok`);
+    const utm = await s.request("/assets/utm.js");
+    assert.match(await utm.text(), /payment_intent_client_secret/, "o front também descarta esses parâmetros");
+  });
+
+  it("leva TODOS os parâmetros (utm_*, ttclid, fbclid, personalizados) para os metadados e a volta, nos dois modos", async () => {
     const params = {
       utm_source: "tiktok", utm_medium: "paid", utm_campaign: "__CAMPAIGN_NAME__", utm_content: "{{ad.name}}|123", utm_term: "gatos resgate",
       ttclid: "E.C.P.abc", fbclid: "IwAR0xyz", gclid: "g1", campaign_id: "__CAMPAIGN_ID__", adgroup_id: "9", ad_id: "7", src: "", sck: "abc",
     };
-    assert.equal((await session({ slug: "cat901", amount: 10, params })).status, 200);
-    const call = (await s.stripeCalls()).filter((c) => c.url.endsWith("/v1/checkout/sessions")).at(-1);
+    const viaIntent = await intent({ slug: "cat901", amount: 10, params });
+    assert.equal(viaIntent.status, 200);
+    const pi = (await calls("/v1/payment_intents")).at(-1);
+    const back = new URL(viaIntent.data.returnUrl).searchParams;
     for (const [k, v] of Object.entries(params)) {
-      assert.equal(call.body[`metadata[${k}]`], v, `metadata[${k}]`);
-      assert.equal(call.body[`payment_intent_data[metadata][${k}]`], v, `payment_intent[${k}]`);
+      assert.equal(pi.body[`metadata[${k}]`], v, `intent metadata[${k}]`);
+      assert.equal(back.get(k), v, `returnUrl ${k}`);
     }
-    const back = new URL(call.body.success_url).searchParams;
-    for (const [k, v] of Object.entries(params)) assert.equal(back.get(k), v, `success_url ${k}`);
-    assert.equal(new URL(call.body.cancel_url).searchParams.get("ttclid"), "E.C.P.abc");
+    assert.equal((await session({ slug: "cat901", amount: 10, params })).status, 200);
+    const cs = (await calls("/v1/checkout/sessions")).at(-1);
+    for (const [k, v] of Object.entries(params)) {
+      assert.equal(cs.body[`metadata[${k}]`], v, `session metadata[${k}]`);
+      assert.equal(cs.body[`payment_intent_data[metadata][${k}]`], v, `session payment_intent[${k}]`);
+      assert.equal(new URL(cs.body.success_url).searchParams.get(k), v, `success_url ${k}`);
+    }
   });
 
-  it("descarta parâmetros que a Stripe não aceita e limita a quantidade", async () => {
-    const params = { "bad key!": "x", "a[b]": "x", nested: { a: 1 }, list: ["a"], num: 5, ok_one: "yes", long: "z".repeat(900) };
+  it("parâmetros que a Stripe não aceita são descartados e a quantidade é limitada", async () => {
+    const params = { "bad key!": "x", "a[b]": "x", nested: { a: 1 }, list: ["a"], num: 5, ok_one: "yes", long: "z".repeat(900), page: "forjado", campaign: "forjado" };
     for (let i = 0; i < 60; i++) params[`k${i}`] = String(i);
-    assert.equal((await session({ slug: "cat901", amount: 10, params })).status, 200);
-    const body = (await s.stripeCalls()).filter((c) => c.url.endsWith("/v1/checkout/sessions")).at(-1).body;
+    assert.equal((await intent({ slug: "cat901", amount: 10, params })).status, 200);
+    const { body } = (await calls("/v1/payment_intents")).at(-1);
     assert.equal(body["metadata[ok_one]"], "yes");
     assert.equal(body["metadata[long]"].length, 500);
     for (const k of ["bad key!", "a[b]", "nested", "list", "num"]) assert.equal(body[`metadata[${k}]`], undefined, k);
+    assert.equal(body["metadata[page]"], "cat901", "o visitante não consegue trocar a página registrada");
+    assert.equal(body["metadata[campaign]"], "Checkout Cat");
     const metaKeys = Object.keys(body).filter((k) => /^metadata\[/.test(k));
-    assert.ok(metaKeys.length <= 41, `${metaKeys.length} chaves (limite da Stripe é 50)`);
+    assert.ok(metaKeys.length <= 42, `${metaKeys.length} chaves (limite da Stripe é 50)`);
   });
 
-  it("valida o valor e a página", async () => {
+  it("valida valor, página, e-mail e código da tentativa", async () => {
     for (const amount of [0, -5, 1.5, "abc", 10001, null, undefined]) {
-      const r = await session({ slug: "cat901", amount });
+      const r = await intent({ slug: "cat901", amount });
       assert.equal(r.status, 400, String(amount)); assert.match(r.data.error, /between \$1 and \$10,000/);
     }
     for (const slug of ["nao-existe", "../etc", "", "API", 5]) {
-      const r = await session({ slug, amount: 10 });
+      const r = await intent({ slug, amount: 10 });
       assert.equal(r.status, 400, String(slug)); assert.match(r.data.error, /Page not found/);
+    }
+    for (const email of ["sem-arroba", "a@b", "x".repeat(260) + "@example.com", "a b@example.com"]) {
+      const r = await intent({ slug: "cat901", amount: 10, email });
+      assert.equal(r.status, 400, email.slice(0, 20)); assert.match(r.data.error, /valid email/);
+    }
+    assert.equal((await intent({ slug: "cat901", amount: 10, attempt: "x" })).status, 200);
+    assert.equal((await calls("/v1/payment_intents")).at(-1).idempotencyKey, "", "código de tentativa malformado é ignorado");
+  });
+
+  it("as rotas públicas exigem JSON da mesma origem e só aceitam POST", async () => {
+    for (const route of ["/checkout/intent", "/checkout/session", "/checkout/confirm"]) {
+      assert.equal((await s.request(route)).status, 405, `${route} GET`);
+      assert.equal((await s.request(route, { method: "POST", headers: { "content-type": "text/plain" }, body: "{}" })).status, 415, `${route} texto`);
+      const cross = await s.request(route, { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body: "{}" });
+      assert.equal(cross.status, 403, `${route} outra origem`);
     }
   });
 
   it("o doador nunca vê detalhes internos de erro da Stripe", async () => {
-    const r = await session({ slug: "cat902", amount: 10 });
-    assert.equal(r.status, 502);
-    assert.equal(JSON.stringify(r.data).includes("segredo interno"), false);
-    assert.match(r.data.error, /couldn't open the payment/i);
+    for (const call of [session, intent]) {
+      const r = await call({ slug: "cat902", amount: 10 });
+      assert.equal(r.status, 502);
+      assert.equal(JSON.stringify(r.data).includes("segredo interno"), false);
+      assert.match(r.data.error, /couldn't open the payment/i);
+    }
   });
 
-  it("chave própria da página vale só para ela", async () => {
-    const own = "sk_test_" + "P".repeat(30);
-    const saved = await s.api("/api/pages/cat901", { stripeSecretKey: own });
-    assert.equal(saved.status, 200); assert.equal(saved.data.stripe.last4, own.slice(-4));
-    await session({ slug: "cat901", amount: 5 }); await session({ slug: "cat902", amount: 5 });
-    const calls = (await s.stripeCalls()).filter((c) => c.url.endsWith("/v1/checkout/sessions")).slice(-2);
-    assert.equal(calls[0].auth, `Bearer ${own}`, "cat901 usou a chave própria");
-    assert.equal(calls[1].auth, `Bearer sk_test_${"G".repeat(30)}`, "cat902 usou a chave geral");
+  it("chave própria da página vale só para ela (e a publicável própria acompanha a secreta própria)", async () => {
+    const own = `sk_test_${ACCOUNT}${"o".repeat(24)}`;
+    const ownPk = `pk_test_${ACCOUNT}${"q".repeat(24)}`;
+    const noSecret = await s.api("/api/pages/cat902", { stripePublishableKey: ownPk });
+    assert.equal(noSecret.status, 400); assert.match(noSecret.data.error, /junto com a chave secreta/);
+
+    const onlySecret = await s.api("/api/pages/cat901", { stripeSecretKey: own });
+    assert.equal(onlySecret.status, 200); assert.equal(onlySecret.data.stripe.last4, own.slice(-4)); assert.equal(onlySecret.data.stripe.checkout, "hosted");
+    assert.equal((await page("cat901")).cfg.mode, "hosted", "a publicável geral não serve para a chave secreta própria");
+    assert.equal((await page("cat902")).cfg.mode, "inline", "as outras páginas seguem com as chaves gerais");
+
+    const both = await s.api("/api/pages/cat901", { stripePublishableKey: ownPk });
+    assert.equal(both.data.stripe.checkout, "inline");
+    assert.equal((await page("cat901")).cfg.publishableKey, ownPk);
+    await intent({ slug: "cat901", amount: 5 }); await intent({ slug: "cat903", amount: 5 });
+    const [first, second] = (await calls("/v1/payment_intents")).slice(-2);
+    assert.equal(first.auth, `Bearer ${own}`, "cat901 usou a chave própria");
+    assert.equal(second.auth, `Bearer ${SK}`, "cat903 usou a chave geral");
+
     const cleared = await s.api("/api/pages/cat901", { clearStripeKey: true });
     assert.equal(cleared.data.stripe.configured, false);
-    assert.equal(JSON.stringify((await s.api("/api/pages/cat901")).data).includes(own), false, "chave própria nunca volta inteira");
+    const shown = JSON.stringify((await s.api("/api/pages/cat901")).data);
+    assert.equal(shown.includes(own), false, "a chave própria nunca volta inteira");
+    assert.equal((await page("cat901")).cfg.publishableKey, PK, "voltou às chaves gerais");
   });
 
-  it("a página de agradecimento e o checkout renderizam", async () => {
-    assert.equal((await s.request("/cat901/thanks")).status, 200);
-    assert.equal((await s.request("/cat901/donate/")).status, 200);
-    assert.equal((await s.request("/nao-existe/donate")).status, 404);
+  it("a página não mostra marca de terceiros, valores inventados nem rastreadores herdados do modelo", async () => {
+    for (const sub of ["donate", "thanks"]) {
+      const { html } = await page("cat901", sub);
+      for (const [name, re] of Object.entries({
+        gofundme: /gofundme/i, garantia: /giving guarantee|donation guarantee|full refund/i, "arrecadado/doadores": /\braised\b|\bdonors\b|others donated|still \$[\d,]+ to go/i,
+        "nome genérico": /online payment 004/i, "restos do modelo": /\bgfm\b/i,
+        "pixel do Google Ads": /AW-18194102947/, "pixel do Meta de terceiros": /2908082959564831/, "pixel do TikTok": /D98NNE3C77U5KEVKLE1G/, utmify: /utmify/i,
+      })) assert.doesNotMatch(html, re, `${sub}: ${name}`);
+      const hosts = new Set([...html.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]));
+      for (const host of hosts) assert.ok(["js.stripe.com", "fonts.googleapis.com", "fonts.gstatic.com", "www.w3.org"].includes(host), `${sub}: fala com ${host}`);
+    }
+    const { html } = await page("cat901");
+    assert.equal(html.includes("favicon.ico"), false, "o ícone do modelo original (de outra marca) não é usado");
+    assert.match(html, /<title>Donate — Checkout Cat \| Cats Rescue<\/title>/);
+    assert.match(html, /<h1 class="hero__title">Checkout Cat<\/h1>/);
+    assert.match(html, /Secure payment/);
   });
 
-  it("cria PaymentIntent inline com o produto online payment 004", async () => {
-    const r = await session({ intent: true, slug: "cat902", amount: 10 });
-    assert.equal(r.status, 200);
-    assert.equal(r.data.publishableKey.startsWith("pk_test_"), true);
-    assert.equal(r.data.clientSecret, "pi_test_secret");
-    const call = (await s.stripeCalls()).filter((c) => c.url.endsWith("/v1/payment_intents")).at(-1);
-    assert.equal(call.body.amount, "5000");
-    assert.equal(call.body.currency, "usd");
-    assert.equal(call.body.description, "online payment 004");
-    assert.equal(call.body["metadata[product]"], "online payment 004");
+  it("título com aspas e HTML é escapado nas duas páginas e não quebra a configuração", async () => {
+    for (const sub of ["donate", "thanks"]) {
+      const { html, cfg } = await page("cat903", sub);
+      assert.equal(html.includes("<b>bold</b>"), false, sub);
+      assert.ok(html.includes("Cat &quot;Quote&quot; &lt;b&gt;bold&lt;/b&gt; &amp; more"), sub);
+      assert.equal(cfg.slug, "cat903");
+    }
+  });
+
+  it("páginas de pagamento liberam o Apple Pay/Google Pay (payment) e não podem ser embutidas em outro site", async () => {
+    for (const sub of ["donate", "thanks"]) {
+      const { res } = await page("cat901", sub);
+      assert.match(res.headers.get("permissions-policy"), /payment=\*/, sub);
+      assert.equal(res.headers.get("x-frame-options"), "DENY");
+      assert.match(res.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+      assert.equal(res.headers.get("cache-control"), "no-store");
+    }
+    for (const other of ["/cat901/", "/"]) {
+      assert.match((await s.request(other)).headers.get("permissions-policy"), /payment=\(\)/, `${other} continua sem payment`);
+    }
+  });
+
+  it("o checkout carrega seus arquivos (e só os permitidos)", async () => {
+    const ok = {
+      "/assets/checkout.js": "text/javascript", "/assets/thanks.js": "text/javascript", "/assets/checkout.css": "text/css",
+      "/checkout-template/css/styles.css": "text/css", "/checkout-template/images/security.png": "image/png",
+    };
+    for (const [url, type] of Object.entries(ok)) {
+      const r = await s.request(url);
+      assert.equal(r.status, 200, url); assert.match(r.headers.get("content-type"), new RegExp(type), url);
+    }
+    for (const url of ["/checkout-template/index.html", "/checkout-template/../index.html", "/checkout-template/js/app.js", "/views/checkout.html", "/assets/../server.mjs"]) {
+      assert.equal((await s.request(url)).status, 404, url);
+    }
+  });
+
+  it("agradecimento: não afirma que a doação foi recebida antes de a Stripe confirmar", async () => {
+    const { html } = await page("cat901", "thanks");
+    assert.match(html, /id="thanks-loading"/);
+    assert.match(html, /id="thanks-success" hidden/);
+    assert.match(html, /id="thanks-failed" hidden/);
+    assert.match(html, /src="\/assets\/thanks\.js"/);
+  });
+
+  it("o script do checkout monta o formulário ao abrir a página e valida antes de cobrar", async () => {
+    const code = await (await s.request("/assets/checkout.js")).text();
+    assert.equal(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(code), false);
+    for (const needle of ['mode: "payment"', "expressCheckout", 'create("payment"', "elements.submit()", "confirmPayment", "/checkout/intent", "/checkout/session", "elements.update"]) {
+      assert.ok(code.includes(needle), `falta ${needle}`);
+    }
+    assert.ok(code.indexOf("initStripe()") < code.indexOf("elements.submit()") || code.includes("try { initStripe(); }"), "o formulário nasce ao abrir a página");
+  });
+
+  after(async () => { await s.api("/api/settings", { stripeSecretKey: "", stripePublishableKey: "" }); });
+});
+
+describe("compra contada no Meta só depois de paga (/checkout/confirm)", () => {
+  const ACCOUNT = "51TESTACCOUNT0";
+  let srv;
+  const metaCalls = async () => (await srv.stripeCalls()).filter((c) => c.meta);
+  const confirm = (body, init) => srv.api("/checkout/confirm", body, init);
+
+  before(async () => {
+    srv = await startServer({
+      CHECKOUT_RATE_MAX: "1000", META_ACCESS_TOKEN: "token-de-teste",
+      STRIPE_SECRET_KEY: `sk_test_${ACCOUNT}${"e".repeat(24)}`, STRIPE_PUBLISHABLE_KEY: `pk_test_${ACCOUNT}${"e".repeat(24)}`,
+    });
+    await srv.api("/api/publish", publishBody(await makeJob(srv), { slug: "cat901", title: "Checkout Cat" }));
+  });
+  after(async () => { await srv.stop(); });
+
+  it("pagamento confirmado pela Stripe vira UMA compra no Meta, com os valores reais", async () => {
+    const r = await confirm({ slug: "cat901", paymentIntentId: "pi_paidcat901", params: { utm_source: "tiktok", value: "999", currency: "BRL", content_name: "forjado" } });
+    assert.equal(r.status, 200); assert.equal(r.data.ok, true); assert.equal(r.data.deduplicated, false);
+    const [call] = await metaCalls();
+    const event = call.meta.data[0];
+    assert.equal(event.event_name, "Purchase");
+    assert.equal(event.event_id, "purchase_pipaidcat901");
+    assert.equal(event.custom_data.value, 25, "o valor vem da Stripe, não da URL");
+    assert.equal(event.custom_data.currency, "USD");
+    assert.equal(event.custom_data.content_name, "Checkout Cat", "nome real da campanha");
+    assert.equal(event.custom_data.utm_source, "tiktok");
+    assert.equal(event.user_data.client_ip_address, "127.0.0.1");
+    assert.equal(call.url.includes("token-de-teste"), false, "o log de teste não guarda o token");
+  });
+
+  it("repetir a confirmação não conta a compra duas vezes", async () => {
+    const again = await confirm({ slug: "cat901", paymentIntentId: "pi_paidcat901" });
+    assert.equal(again.data.deduplicated, true);
+    assert.equal((await metaCalls()).length, 1);
+  });
+
+  it("pagamento não pago, de outra página, id inválido ou página inexistente: nada é enviado", async () => {
+    assert.equal((await confirm({ slug: "cat901", paymentIntentId: "pi_unpaid" })).status, 409);
+    assert.equal((await confirm({ slug: "cat901", paymentIntentId: "pi_otherpage" })).status, 409);
+    assert.equal((await confirm({ slug: "cat901", paymentIntentId: "../x" })).status, 400);
+    assert.equal((await confirm({ slug: "nao-existe", paymentIntentId: "pi_paidcat901" })).status, 400);
+    assert.equal((await metaCalls()).length, 1);
+  });
+
+  it("sem token do Meta configurado: não envia nada e não dá erro", async () => {
+    const r = await s.api("/checkout/confirm", { slug: "cat901", paymentIntentId: "pi_paidcat901" });
+    assert.equal(r.status, 200); assert.equal(r.data.skipped, true);
   });
 });
 

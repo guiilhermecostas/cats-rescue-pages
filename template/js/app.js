@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var RAISED = 4500;
+  var RAISED = 3985;
   var GOAL = 50000;
   var DONOR_COUNT = 21;
   var SLIDE_COUNT = 0;
@@ -1394,28 +1394,10 @@
     lockHistory();
   }
 
-  function parseDisplayedDollar(value) {
-    var normalized = String(value || "").replace(/[^0-9.]/g, "");
-    if (!normalized) return 50000;
-    var parsed = Number(normalized);
-    if (/k/i.test(String(value || ""))) parsed *= 1000;
-    return Number.isFinite(parsed) ? parsed : 50000;
-  }
-
-  function refreshDynamicProgress() {
-    var goalEl = document.getElementById("goal-amount");
-    var raisedEl = document.getElementById("raised-amount");
-    var goalDollars = goalEl ? parseDisplayedDollar(goalEl.textContent) : 50000;
-    GOAL = goalDollars;
-    RAISED = Math.round(goalDollars * 0.09);
-    if (raisedEl) raisedEl.textContent = formatRaisedAmount(RAISED);
-  }
-
   document.querySelectorAll("[data-share]").forEach(function (btn) {
     btn.addEventListener("click", shareCampaign);
   });
 
-  refreshDynamicProgress();
   initProgress();
   initDonationsLists();
   initDonorTicker();

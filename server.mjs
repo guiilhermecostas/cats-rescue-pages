@@ -8,23 +8,32 @@ import {
 import { handleApi } from "./lib/admin-api.mjs";
 import { checkoutSession, checkoutIntent, confirmPurchase, checkoutSetup, readMeta } from "./lib/donate.mjs";
 import { renderCheckout, renderThanks } from "./lib/checkout.mjs";
+import { renderPage } from "./lib/render.mjs";
 
 /** Página pública (index.html) com o script que leva os parâmetros de anúncio (utm_*, fbclid...) até o checkout. */
-async function sendPage(res, file) {
-  let html;
+async function sendPage(res, file, html) {
+  if (html) {
+    const tags = [];
+    if (!html.includes("/assets/utm.js")) tags.push('<script src="/assets/utm.js"></script>');
+    if (!html.includes("/assets/meta-pixel.js")) tags.push('<script src="/assets/meta-pixel.js"></script>');
+    if (tags.length) html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tags.join("\n")}\n</body>`) : html + tags.join("\n");
+    res.writeHead(200, { "content-type": MIME[".html"], "cache-control": "no-cache, no-store, must-revalidate" });
+    return res.end(html);
+  }
+  let content;
   try {
-    html = await fs.readFile(file, "utf8");
+    content = await fs.readFile(file, "utf8");
   } catch {
     return notFound(res);
   }
   const tags = [];
-  if (!html.includes("/assets/utm.js")) tags.push('<script src="/assets/utm.js"></script>');
-  if (!html.includes("/assets/meta-pixel.js")) tags.push('<script src="/assets/meta-pixel.js"></script>');
+  if (!content.includes("/assets/utm.js")) tags.push('<script src="/assets/utm.js"></script>');
+  if (!content.includes("/assets/meta-pixel.js")) tags.push('<script src="/assets/meta-pixel.js"></script>');
   if (tags.length) {
-    html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tags.join("\n")}\n</body>`) : html + tags.join("\n");
+    content = /<\/body>/i.test(content) ? content.replace(/<\/body>/i, `${tags.join("\n")}\n</body>`) : content + tags.join("\n");
   }
   res.writeHead(200, { "content-type": MIME[".html"], "cache-control": "no-cache" });
-  res.end(html);
+  res.end(content);
 }
 
 /** Arquivos do painel (css/js). Só para o IP do administrador; só nomes simples dentro de admin/css e admin/js. */
@@ -58,7 +67,22 @@ async function handlePublicPage(req, res, p) {
     return sendHtml(res, sub === "donate" ? await renderCheckout(page) : await renderThanks(page), PAYMENT_PAGE_HEADERS);
   }
   if (sub === "cover.jpg" || sub === "cover2.jpg") return sendFile(res, path.join(config.sites, slug, sub));
-  return sendPage(res, path.join(config.sites, slug, "index.html"));
+
+  const meta = await readMeta(slug);
+  if (!meta) return notFound(res);
+  const cover2 = await fs.access(path.join(config.sites, slug, "cover2.jpg")).then(() => "cover2.jpg", () => null);
+  const html = await renderPage({
+    title: meta.title || slug,
+    description: meta.description || "Please help this cat receive urgent care and support.",
+    alt: meta.alt || "Cat receiving rescue and medical care",
+    goal: meta.goal || "$50,000",
+    donationUrl: meta.donationUrl || `/${slug}/donate`,
+    videoUrl: meta.videoUrl || config.profileUrl,
+    orgName: config.org,
+    profileUrl: config.profileUrl,
+    cover2,
+  });
+  return sendPage(res, null, html);
 }
 
 const CHECKOUT_ROUTES = new Map([

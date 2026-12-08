@@ -106,7 +106,8 @@
       mode: "payment",
       amount: (state.amount || MIN) * 100,
       currency: "usd",
-      paymentMethodTypes: ["card"], // cartão (inclui Apple Pay e Google Pay, que são cartões da carteira)
+      // Sem paymentMethodTypes: o servidor cria o pagamento com métodos automáticos (Dashboard da Stripe) e a Stripe
+      // não deixa misturar os dois modos ("cannot be confirmed through the API configured with automatic payment methods").
       locale: "en",
       appearance: { theme: "stripe", variables: { fontFamily: '"DM Sans", system-ui, sans-serif', colorPrimary: "#274a34", colorText: "#232323", borderRadius: "10px" } },
     });

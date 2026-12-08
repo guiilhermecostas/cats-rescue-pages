@@ -170,8 +170,8 @@ try {
     check("Stripe.js foi carregado de js.stripe.com", stripeJsRequests.length >= 1 && stripeJsRequests.every((u) => u.startsWith("https://js.stripe.com/v3")));
     check("Stripe iniciado com a chave publicável (nunca a secreta)", by("Stripe")[0]?.pk === PK && !JSON.stringify(log).includes(SK));
     const opts = by("elements")[0]?.opts;
-    check("formulário pede o pagamento ADIADO: modo payment, US$ 10, usd, só cartão",
-      opts?.mode === "payment" && opts.amount === 1000 && opts.currency === "usd" && JSON.stringify(opts.paymentMethodTypes) === '["card"]', JSON.stringify(opts));
+    check("formulário pede o pagamento ADIADO: modo payment, US$ 10, usd, e SEM paymentMethodTypes (combina com os métodos automáticos do servidor)",
+      opts?.mode === "payment" && opts.amount === 1000 && opts.currency === "usd" && !("paymentMethodTypes" in opts), JSON.stringify(opts));
     const express = by("create", "expressCheckout")[0]?.opts;
     check("botões de carteira: só Apple Pay e Google Pay (sem Link/PayPal/Amazon Pay), texto Donate",
       express?.paymentMethods?.applePay === "auto" && express.paymentMethods.googlePay === "auto" && express.paymentMethods.link === "never" && express.paymentMethods.paypal === "never" && express.paymentMethods.amazonPay === "never" && express.buttonType?.applePay === "donate", JSON.stringify(express));

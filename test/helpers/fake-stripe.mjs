@@ -25,6 +25,11 @@ globalThis.fetch = async (url, options = {}) => {
     return reply(200, { id: "acct_test", business_profile: { name: "Conta de Teste" } });
   }
 
+  // A Stripe real recusa este parâmetro em contas novas (foi o que quebrou o checkout em produção).
+  if (Object.keys(body).some((k) => k.startsWith("payment_method_types"))) {
+    return reply(400, { error: { message: "The `payment_method_types` parameter is no longer supported. Payment methods are now managed from your Dashboard settings." } });
+  }
+
   if (u.endsWith("/v1/checkout/sessions")) {
     if (body["line_items[0][price_data][product_data][name]"]?.includes("FAILME")) return reply(400, { error: { message: "segredo interno da configuracao" } });
     return reply(200, { url: "https://checkout.stripe.com/c/pay/test_session" });

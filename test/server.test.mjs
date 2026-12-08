@@ -377,7 +377,9 @@ describe("checkout: só Stripe (cartão, Apple Pay, Google Pay)", () => {
     assert.equal(call.auth, `Bearer ${SK}`);
     assert.equal(call.body.amount, "2500");
     assert.equal(call.body.currency, "usd");
-    assert.equal(call.body["payment_method_types[0]"], "card");
+    assert.equal(call.body["automatic_payment_methods[enabled]"], "true");
+    assert.equal(call.body["automatic_payment_methods[allow_redirects]"], "never", "só cartão e carteiras, sem redirecionar para outro site");
+    assert.equal(Object.keys(call.body).some((k) => k.startsWith("payment_method_types")), false, "a Stripe atual recusa payment_method_types");
     assert.equal(call.body.description, "Donation to Cats Rescue: Checkout Cat");
     assert.equal(call.body["metadata[page]"], "cat901");
     assert.equal(call.body["metadata[campaign]"], "Checkout Cat");

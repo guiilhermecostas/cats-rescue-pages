@@ -8,32 +8,24 @@ import {
 import { handleApi } from "./lib/admin-api.mjs";
 import { checkoutSession, checkoutIntent, confirmPurchase, checkoutSetup, readMeta } from "./lib/donate.mjs";
 import { renderCheckout, renderThanks } from "./lib/checkout.mjs";
-import { renderPage } from "./lib/render.mjs";
+import { persist } from "./lib/persist.mjs";
 
 /** Página pública (index.html) com o script que leva os parâmetros de anúncio (utm_*, fbclid...) até o checkout. */
-async function sendPage(res, file, html) {
-  if (html) {
-    const tags = [];
-    if (!html.includes("/assets/utm.js")) tags.push('<script src="/assets/utm.js"></script>');
-    if (!html.includes("/assets/meta-pixel.js")) tags.push('<script src="/assets/meta-pixel.js"></script>');
-    if (tags.length) html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tags.join("\n")}\n</body>`) : html + tags.join("\n");
-    res.writeHead(200, { "content-type": MIME[".html"], "cache-control": "no-cache, no-store, must-revalidate" });
-    return res.end(html);
-  }
-  let content;
+async function sendPage(res, file) {
+  let html;
   try {
-    content = await fs.readFile(file, "utf8");
+    html = await fs.readFile(file, "utf8");
   } catch {
     return notFound(res);
   }
   const tags = [];
-  if (!content.includes("/assets/utm.js")) tags.push('<script src="/assets/utm.js"></script>');
-  if (!content.includes("/assets/meta-pixel.js")) tags.push('<script src="/assets/meta-pixel.js"></script>');
+  if (!html.includes("/assets/utm.js")) tags.push('<script src="/assets/utm.js"></script>');
+  if (!html.includes("/assets/meta-pixel.js")) tags.push('<script src="/assets/meta-pixel.js"></script>');
   if (tags.length) {
-    content = /<\/body>/i.test(content) ? content.replace(/<\/body>/i, `${tags.join("\n")}\n</body>`) : content + tags.join("\n");
+    html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tags.join("\n")}\n</body>`) : html + tags.join("\n");
   }
   res.writeHead(200, { "content-type": MIME[".html"], "cache-control": "no-cache" });
-  res.end(content);
+  res.end(html);
 }
 
 /** Arquivos do painel (css/js). Só para o IP do administrador; só nomes simples dentro de admin/css e admin/js. */
@@ -67,22 +59,7 @@ async function handlePublicPage(req, res, p) {
     return sendHtml(res, sub === "donate" ? await renderCheckout(page) : await renderThanks(page), PAYMENT_PAGE_HEADERS);
   }
   if (sub === "cover.jpg" || sub === "cover2.jpg") return sendFile(res, path.join(config.sites, slug, sub));
-
-  const meta = await readMeta(slug);
-  if (!meta) return notFound(res);
-  const cover2 = await fs.access(path.join(config.sites, slug, "cover2.jpg")).then(() => "cover2.jpg", () => null);
-  const html = await renderPage({
-    title: meta.title || slug,
-    description: meta.description || "Please help this cat receive urgent care and support.",
-    alt: meta.alt || "Cat receiving rescue and medical care",
-    goal: meta.goal || "$50,000",
-    donationUrl: meta.donationUrl || `/${slug}/donate`,
-    videoUrl: meta.videoUrl || config.profileUrl,
-    orgName: config.org,
-    profileUrl: config.profileUrl,
-    cover2,
-  });
-  return sendPage(res, null, html);
+  return sendPage(res, path.join(config.sites, slug, "index.html"));
 }
 
 const CHECKOUT_ROUTES = new Map([
@@ -142,6 +119,27 @@ const server = http.createServer((req, res) => {
   });
 });
 
+/** Com DATABASE_URL, traz páginas e configurações do banco antes de atender. Em produção, sem banco não sobe (melhor do que servir um site vazio). */
+async function restoreFromDatabase() {
+  if (!persist.enabled) return;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await persist.restore();
+      console.log(`[persist] banco ok — páginas do banco: ${r.restored.join(", ") || "nenhuma"}; enviadas ao banco: ${r.seeded.join(", ") || "nenhuma"}; excluídas: ${r.removed.join(", ") || "nenhuma"}`);
+      return;
+    } catch (e) {
+      console.error(`[persist] tentativa ${attempt} falhou: ${e.message}`);
+      if (attempt >= 4) {
+        if (process.env.NODE_ENV === "production") process.exit(1);
+        console.error("[persist] seguindo só com o disco (fora de produção).");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, attempt * 2000));
+    }
+  }
+}
+
 await fs.mkdir(config.jobs, { recursive: true });
 await fs.mkdir(config.sites, { recursive: true });
+await restoreFromDatabase();
 server.listen(config.port, () => console.log(`http://localhost:${config.port}  (painel só para: ${[...config.adminIps].join(", ")})`));

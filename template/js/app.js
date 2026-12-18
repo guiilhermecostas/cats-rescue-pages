@@ -1,8 +1,9 @@
 (function () {
   "use strict";
 
+  var CAMPAIGN = window.GFM_CAMPAIGN_CONFIG || {};
   var RAISED = 4500;
-  var GOAL = 50000;
+  var GOAL = Number(CAMPAIGN.goal) || 50000;
   var DONOR_COUNT = 21;
   var SLIDE_COUNT = 0;
   var storySlideIndex = -1;
@@ -501,9 +502,8 @@
     }, 2500);
   }
 
-  var SHARE_DISPLAY_URL = "https://gofund.me/e8c1ca74a";
-  var SHARE_HERO_IMAGE =
-    "https://images.gofundme.com/NviIoFF91ordd1jWxMOAPYSME0U=/1200x900/https://d2g8igdw686xgo.cloudfront.net/99726051_1770569418378256_r.png";
+  var SHARE_DISPLAY_URL = window.location.href.split("#")[0];
+  var SHARE_HERO_IMAGE = (document.querySelector(".hero__slide-img") || {}).src || "";
   var shareSheetCurrentView = "main";
 
   function getShareUrl() {
@@ -515,11 +515,11 @@
   }
 
   function getShareTitle() {
-    return "Help Lavenders get life-saving eye surgery";
+    return CAMPAIGN.title || document.title;
   }
 
   function getShareText() {
-    return "Lavenders the cat needs urgent eye surgery — without help, somaya may face removing her eye or losing her. Every donation counts. Please share!";
+    return CAMPAIGN.description || document.querySelector(".story__body")?.textContent?.trim() || document.title;
   }
 
   function getShareProgressPercent() {
@@ -719,11 +719,11 @@
 
         ctx.fillStyle = "rgba(255,255,255,0.92)";
         ctx.font = "22px sans-serif";
-        ctx.fillText("Scan to donate to Lavenders eye surgery fund", width / 2, qrY + qrSize + 56);
+        ctx.fillText("Scan to donate to " + (CAMPAIGN.orgName || "Cats Rescue"), width / 2, qrY + qrSize + 56);
 
         ctx.fillStyle = "#ffffff";
         ctx.font = "bold 28px sans-serif";
-        ctx.fillText('"Help Lavenders get eye surgery"', width / 2, qrY + qrSize + 104);
+        ctx.fillText('"' + getShareTitle() + '"', width / 2, qrY + qrSize + 104);
 
         return canvas;
       });
@@ -743,7 +743,7 @@
     renderSharePosterCanvas()
       .then(function (canvas) {
         var link = document.createElement("a");
-        link.download = "lavenders-fundraiser-qr.png";
+        link.download = (location.pathname.split("/").filter(Boolean)[0] || "fundraiser") + "-qr.png";
         link.href = canvas.toDataURL("image/png");
         link.click();
         showToast("Image saved");
@@ -932,7 +932,7 @@
     var INFO_SHEETS = {
       doar: {
         title: "Donate",
-        text: "Support Lavenders' eye surgery fund with a secure, fast donation.",
+        text: "Support this fundraiser with a secure, fast donation.",
       },
       categorias: {
         title: "Categories",
@@ -968,7 +968,7 @@
       },
       paises: {
         title: "Countries we serve",
-        text: "Donors worldwide can support campaigns like Lavenders' from many countries.",
+        text: "Donors worldwide can support campaigns like this one from many countries.",
       },
       precos: {
         title: "Pricing",
@@ -979,8 +979,8 @@
         text: "Find answers, tutorials, and contact support.",
       },
       "sobre-gofundme": {
-        title: "About somaya khan",
-        text: "A fundraiser organized by somaya khan in England to help Lavenders, her beloved cat, afford urgent eye surgery.",
+        title: "About " + (CAMPAIGN.orgName || "Cats Rescue"),
+        text: "A fundraiser organized by " + (CAMPAIGN.orgName || "Cats Rescue") + ". " + (CAMPAIGN.description || "Every contribution supports this campaign."),
       },
       "centro-imprensa": {
         title: "Press center",
@@ -1007,8 +1007,8 @@
         text: "Many people contribute small amounts toward a shared goal.",
       },
       "por-que-gofundme": {
-        title: "Why support Lavenders",
-        text: "Simple tools and a caring community united to help Lavenders get the eye surgery she urgently needs.",
+        title: "Why support this campaign",
+        text: CAMPAIGN.description || "Your support helps this campaign reach its goal.",
       },
       faq: {
         title: "FAQ",

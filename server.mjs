@@ -8,6 +8,7 @@ import {
 import { handleApi } from "./lib/admin-api.mjs";
 import { checkoutSession, checkoutIntent, confirmPurchase, checkoutSetup, readMeta } from "./lib/donate.mjs";
 import { renderCheckout, renderThanks } from "./lib/checkout.mjs";
+import { persist } from "./lib/persist.mjs";
 
 /** Página pública (index.html) com o script que leva os parâmetros de anúncio (utm_*, fbclid...) até o checkout. */
 async function sendPage(res, file) {
@@ -118,6 +119,27 @@ const server = http.createServer((req, res) => {
   });
 });
 
+/** Com DATABASE_URL, traz páginas e configurações do banco antes de atender. Em produção, sem banco não sobe (melhor do que servir um site vazio). */
+async function restoreFromDatabase() {
+  if (!persist.enabled) return;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await persist.restore();
+      console.log(`[persist] banco ok — páginas do banco: ${r.restored.join(", ") || "nenhuma"}; enviadas ao banco: ${r.seeded.join(", ") || "nenhuma"}; excluídas: ${r.removed.join(", ") || "nenhuma"}`);
+      return;
+    } catch (e) {
+      console.error(`[persist] tentativa ${attempt} falhou: ${e.message}`);
+      if (attempt >= 4) {
+        if (process.env.NODE_ENV === "production") process.exit(1);
+        console.error("[persist] seguindo só com o disco (fora de produção).");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, attempt * 2000));
+    }
+  }
+}
+
 await fs.mkdir(config.jobs, { recursive: true });
 await fs.mkdir(config.sites, { recursive: true });
+await restoreFromDatabase();
 server.listen(config.port, () => console.log(`http://localhost:${config.port}  (painel só para: ${[...config.adminIps].join(", ")})`));

@@ -51,6 +51,7 @@ test/               testes (backend + navegador)
 | `PUBLIC_URL` | endereço público para a Stripe devolver o doador (vazio = usa o Host da requisição) |
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` | opcionais; normalmente as chaves ficam na aba Pagamento (`data/settings.json`, permissão 600) |
 | `META_PIXEL_ID`, `META_ACCESS_TOKEN` | pixel da Meta nas páginas; com o token, a compra é enviada pelo servidor só depois de paga |
+| `DATABASE_URL` | liga a persistência no banco (Supabase/Postgres): páginas e configurações salvas pelo painel sobrevivem a deploys no Render, que não tem disco permanente. Use um usuário do banco que só enxergue o schema `cats_rescue`. Sem ela, o app usa só o disco |
 | `PAGE_TEMPLATE` | `simple` (só dados reais, recomendado). Qualquer outro valor usa o modelo antigo "clone", que tem valores fictícios |
 | `CHECKOUT_RATE_MAX` | tentativas de checkout por minuto por IP (padrão 15) |
 | `DATA_DIR`, `SITES_DIR`, `TEMPLATE_ASSETS_DIR` | trocam as pastas (usado pelos testes) |
@@ -59,3 +60,7 @@ test/               testes (backend + navegador)
 ## Segurança (resumo)
 
 Painel só para IPs autorizados; escritas exigem mesma origem + JSON (anti-CSRF); CSP restritiva no painel, sem `innerHTML`; cabeçalhos `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`; arquivos estáticos protegidos contra `../`; chave Stripe nunca volta inteira para a tela; doador nunca vê erros internos; limite de tentativas no checkout; textos escapados nas páginas.
+
+## Persistência no banco
+
+Com `DATABASE_URL`, o servidor continua usando arquivos, mas copia para o banco cada página (HTML, `meta.json`, fotos) e as configurações (`settings.json`, deduplicação do Meta). Ao ligar, restaura do banco; o que só existe no disco (ex.: páginas do git) é enviado na primeira subida. O banco é a fonte da verdade: se a página existe lá, vale a do banco, então edite pelo painel, não pelo git. Excluir marca a página como excluída (ela não volta com o git) e guarda os arquivos na lixeira do banco (`slug~trash~data`). Em produção, se o banco não responder ao ligar, o servidor não sobe em vez de servir um site vazio. Tabelas: `cats_rescue.site_files`, `deleted_sites`, `kv`.
